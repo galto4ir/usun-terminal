@@ -1,0 +1,261 @@
+<div align="center">
+
+<img src="public/app-icon.png" width="128" alt="Usun Terminal icon" />
+
+# Usun Terminal
+
+**The terminal, reimagined around how you actually work.**
+
+Profiles you swipe between. Commands grouped into blocks. Suggestions before you finish typing.
+
+`macOS` · `Tauri 2` · `Rust` · `xterm.js` · `English / Монгол`
+
+</div>
+
+---
+
+## Why Usun?
+
+Most terminals still look the same as they did decades ago: one long scroll of text, tabs across the top and a prompt you have to configure yourself. Usun Terminal takes two ideas from modern tools and brings them into one app:
+
+- **Spaces, like a browser.** Work, personal projects and side projects each live in their own profile, with their own tabs, color, folder and environment. Swipe with two fingers to move between them.
+- **An editor, not a prompt.** You type commands in a real input box at the bottom. It shows your folder and git branch, suggests as you type, and keeps every command's output grouped into its own block.
+
+It's a native Mac app: fast to start, about 12 MB, and it runs your own `zsh` or `bash` with your own startup files.
+
+---
+
+## Principles
+
+Usun started because the tools I loved began changing direction. Browsers and terminals I used every day started asking for accounts, connecting AI to my email and other services by default, and steering me toward paid AI plans. Giving permission once isn't the same as being comfortable with that.
+
+So every Usun app follows the same rules:
+
+- **No accounts.** Nothing to sign up for or log into. Install it and it works.
+- **No telemetry.** The app doesn't report what you do, what you run or how you use it.
+- **Your data stays on your Mac.** Profiles, tabs, history and settings are stored locally.
+- **No AI unless you turn it on.** No assistant reads your commands, files or accounts by default. If AI is ever added, it will be opt-in and use your own API key.
+- **No automatic connections.** The app never links itself to your email, calendar or other services. If you want a connection, you add it yourself, one service at a time, and you can remove it.
+- **No upsells.** No paid plans or premium tiers nagging you inside the app.
+
+**Usun apps work for you, not the other way around.**
+
+---
+
+## Features
+
+### 🪐 Profiles you swipe between
+
+<table>
+<tr><td>
+
+- The sidebar shows the **current profile's sessions** as a vertical list
+- **Profile icons** sit at the bottom of the sidebar. Click one, or **swipe left/right with two fingers**, and the list slides to that profile
+- Each profile has its own **icon, color, start folder and environment variables** (for example `AWS_PROFILE=work`)
+- The sidebar, cursor and highlights **take on the profile's color**
+- Sessions **keep running in the background** when you switch away
+- **Everything is saved.** Profiles and their tabs come back after you restart the app
+
+</td></tr>
+</table>
+
+### ⌨️ An input editor that helps you
+
+- A **real text editor** for commands: click anywhere, select text, Shift+Enter for multi-line commands
+- **Context bar** showing the profile, current folder, git branch and the last exit code
+- **Ghost suggestions** from your history in grey. Press <kbd>→</kbd> to accept
+- **A completion menu as you type** for:
+  - commands, aliases and shell builtins
+  - subcommands and flags for `git`, `npm`, `pnpm`, `yarn`, `bun`, `cargo`, `docker` and `brew`
+  - files and folders (`cd` suggests folders only)
+  - **git branches** for `checkout`, `switch`, `merge` and `rebase`
+  - **package.json scripts** for `npm run` and similar
+- <kbd>↑</kbd> / <kbd>↓</kbd> search your history by what you've already typed
+
+### 🧱 Command blocks
+
+Every command you run gets its own **block header**, so long output is easy to scan. **Failed commands are marked in red** and the exit code appears in the context bar.
+
+### 🖥 Still a real terminal
+
+`vim`, `htop`, `ssh`, `less` and password prompts all work normally. While a program is running, your keystrokes go straight to it, and the input editor comes back when the program finishes.
+
+### 🌐 English and Монгол
+
+Switch the interface language with the **EN / МН** button in the top-right corner. A Mac set to Mongolian starts in Mongolian.
+
+---
+
+## Keyboard shortcuts
+
+| | Action | Keys |
+|---|---|---|
+| **Profiles** | New profile | <kbd>⌘</kbd><kbd>⇧</kbd><kbd>N</kbd> |
+| | Switch profile | <kbd>⌥</kbd><kbd>⌘</kbd><kbd>1</kbd>–<kbd>9</kbd> · <kbd>⌥</kbd><kbd>⌘</kbd><kbd>↑</kbd>/<kbd>↓</kbd> · two-finger swipe |
+| | Edit current profile | <kbd>⌘</kbd><kbd>,</kbd> |
+| **Windows** | New window | <kbd>⌘</kbd><kbd>N</kbd> |
+| | Close window | <kbd>⌘</kbd><kbd>⇧</kbd><kbd>W</kbd>, or <kbd>⌘</kbd><kbd>W</kbd> when no tabs are left |
+| **Tabs** | New tab | <kbd>⌘</kbd><kbd>T</kbd> |
+| | Close tab | <kbd>⌘</kbd><kbd>W</kbd> · middle-click |
+| | Switch tab | <kbd>⌘</kbd><kbd>1</kbd>–<kbd>9</kbd> · <kbd>⌘</kbd><kbd>⇧</kbd><kbd>[</kbd>/<kbd>]</kbd> · <kbd>⌃</kbd><kbd>Tab</kbd> |
+| | Rename tab | Double-click |
+| **Splits** | Split right / down | <kbd>⌘</kbd><kbd>D</kbd> / <kbd>⌘</kbd><kbd>⇧</kbd><kbd>D</kbd> |
+| | Move between panes | <kbd>⌘</kbd><kbd>[</kbd> / <kbd>⌘</kbd><kbd>]</kbd> |
+| **Input** | Run command | <kbd>Enter</kbd> |
+| | New line | <kbd>⇧</kbd><kbd>Enter</kbd> |
+| | Completions | <kbd>Tab</kbd>, then <kbd>↑</kbd>/<kbd>↓</kbd> to choose and <kbd>Esc</kbd> to close |
+| | Accept suggestion | <kbd>→</kbd> · <kbd>⌃</kbd><kbd>F</kbd> |
+| | History | <kbd>↑</kbd> / <kbd>↓</kbd> · <kbd>⌃</kbd><kbd>R</kbd> |
+| | Clear input | <kbd>⌃</kbd><kbd>C</kbd> |
+| | Clear screen | <kbd>⌘</kbd><kbd>K</kbd> · <kbd>⌃</kbd><kbd>L</kbd> |
+
+---
+
+## Getting started
+
+**Requirements:** macOS, [Node.js](https://nodejs.org) 20+, [Rust](https://rustup.rs) and the Xcode Command Line Tools.
+
+```bash
+npm install
+npm run tauri dev                       # run in development
+npm run tauri build -- --bundles app    # build "Usun Terminal.app"
+```
+
+The built app is at `src-tauri/target/release/bundle/macos/Usun Terminal.app`. Copy it into `/Applications` and launch it from Spotlight or the Dock.
+
+---
+
+## How it works
+
+```
+┌──────────────────────── Usun Terminal.app ────────────────────────┐
+│                                                                   │
+│   UI (TypeScript + xterm.js)            Rust backend (Tauri 2)    │
+│   ─────────────────────────             ─────────────────────     │
+│   profiles · tabs · blocks   ◀──────▶   pseudo-terminals (PTY)    │
+│   input editor · completions   IPC      files · git · history     │
+│                                                │                  │
+└────────────────────────────────────────────────┼──────────────────┘
+                                                 ▼
+                                   zsh + your ~/.zshrc
+                                   + Usun shell integration
+```
+
+Usun starts `zsh` (or `bash`, chosen per profile) with a small integration layer that **loads your own dotfiles first**, then reports back to the app. Shells you start inside a tab, like `zsh`, `exec zsh` or `bash`, get the integration too:
+
+| Signal | Used for |
+|---|---|
+| `OSC 133 A / C / D` | when a prompt appears, when a command starts and the exit code it finished with (blocks, input editor, red failures) |
+| `OSC 1337 UsunCwd` | current folder (context bar, tab names, path completions) |
+| `OSC 1337 UsunPath / UsunAliases` | command and alias completions |
+| `OSC 1337 UsunHistfile` | history suggestions |
+
+### Project layout
+
+```
+src/
+  main.ts          profiles, sidebar, input editor, completion menu, shortcuts
+  session.ts       one terminal session: xterm.js, PTY link, command blocks
+  completion.ts    completion engine (commands, files, branches, scripts)
+  specs.ts         command specs: add new commands here
+  history.ts       zsh history suggestions
+  i18n.ts          English / Mongolian strings
+  about.ts         About window
+src-tauri/
+  src/pty.rs       pseudo-terminal sessions
+  src/fsinfo.rs    files, PATH, git and history helpers
+  src/shell.rs     installs the zsh integration
+  shell/           the zsh and bash integration scripts
+icon-src/          app icon source and master
+```
+
+### Adding completions for a command
+
+Open `src/specs.ts` and add an entry:
+
+```ts
+kubectl: {
+  description: "Kubernetes",
+  subcommands: { get: "List resources", apply: "Apply a config", logs: "Show logs" },
+  subOptions: { get: { "-n": "Namespace", "-o": "Output format" } },
+  subArgs: { apply: "files" },
+},
+```
+
+---
+
+## Stress test
+
+A built-in stress test opens 20 tabs, runs commands in all of them, prints 200,000 lines, opens and closes tabs rapidly, and builds 5 split tabs of 4 terminals. It measures each step and checks that no shells are left running. It uses a throwaway profile and never touches your saved tabs.
+
+```bash
+npm run tauri build -- --bundles app
+USUN_STRESS=1 USUN_STRESS_OUT=/tmp/usun-stress.json \
+  "src-tauri/target/release/bundle/macos/Usun Terminal.app/Contents/MacOS/usun-terminal"
+cat /tmp/usun-stress.json
+```
+
+For each step the report gives its duration and `maxFrameGapMs`, the longest the UI froze. Under 50 ms feels smooth. The `checks` section compares the number of running shells with the expected number.
+
+---
+
+## App icon
+
+`icon-src/original.png` is the source artwork. To regenerate every icon size after changing it:
+
+```bash
+python3 icon-src/make_master.py icon-src/original.png icon-src/icon-1024.png   # 1024 master on Apple's grid
+npx tauri icon icon-src/icon-1024.png                                          # PNG / ICO sizes
+
+SET=icon-src/UsunTerminal.iconset; rm -rf $SET; mkdir $SET                      # macOS .icns
+for s in 16 32 128 256 512; do
+  sips -z $s $s icon-src/icon-1024.png --out $SET/icon_${s}x${s}.png
+  d=$((s*2)); sips -z $d $d icon-src/icon-1024.png --out $SET/icon_${s}x${s}@2x.png
+done
+iconutil -c icns $SET -o src-tauri/icons/icon.icns
+sips -z 512 512 icon-src/icon-1024.png --out public/app-icon.png               # About window
+```
+
+---
+
+## Roadmap
+
+- [x] Split panes inside a tab
+- [x] Drag tabs between profiles
+- [x] Multiple windows
+- [ ] Quick switcher (<kbd>⌘</kbd><kbd>P</kbd>) for profiles and tabs
+- [ ] Themes and font settings
+- [ ] Command descriptions in Mongolian
+- [x] bash support
+- [ ] fish support
+- [ ] Signed and notarized releases
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+
+---
+
+## License
+
+The code is open source under the [MIT License](LICENSE). Use it, learn from it and build on it.
+
+The **Usun name and icons are not included** in the MIT License. They belong to the Usun brand. If you publish a fork, please give it your own name and icon. See [TRADEMARKS.md](TRADEMARKS.md).
+
+---
+
+## The Usun family
+
+Usun Terminal is the first app in the **Usun** family. **Usun Browser** is next, with the same design and the same profiles.
+
+---
+
+<div align="center">
+
+*Named after my daughter, Usun. Built with care, like everything that carries her name.*
+
+**Usun Terminal** · Made by GaltOchir Davaa · [galto4ir.dev](https://galto4ir.dev)
+
+Built with [Tauri](https://tauri.app) and [xterm.js](https://xtermjs.org).
+
+Code: [MIT License](LICENSE) · Name and icon: © 2026 GaltOchir Davaa, see [TRADEMARKS.md](TRADEMARKS.md)
+
+</div>

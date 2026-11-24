@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Usun Terminal</title>
+  </head>
+  <body>
+    <div id="app">
+      <aside id="sidebar">
+        <div class="sidebar-top" data-tauri-drag-region></div>
+        <div id="space-title" data-tauri-drag-region>
+          <span class="icon"></span><span class="name"></span>
+          <button id="space-edit" data-i18n-title="editProfileTitle">⋯</button>
+        </div>
+        <button id="new-tab" class="new-tab-row" data-i18n-title="newTabTitle"><span class="plus">+</span><span data-i18n="newTab">New Tab</span></button>
+        <div id="tabs-viewport"><ul id="tab-list" class="tab-panel"></ul></div>
+        <div id="space-bar">
+          <div id="space-icons"></div>
+          <button id="new-profile" data-i18n-title="newProfileTitle">+</button>
+        </div>
+      </aside>
+      <main id="main">
+        <div class="titlebar" data-tauri-drag-region><span id="title" data-tauri-drag-region></span><button id="lang-toggle" data-i18n-title="langTitle">EN</button></div>
+        <div id="terminals">
+          <div id="empty" hidden>
+            <div class="empty-title" data-i18n="emptyTitle"></div>
+            <button id="empty-new" data-i18n="emptyButton"></button>
+            <div class="empty-hint" data-i18n="emptyHint"></div>
+          </div>
+        </div>
+        <div id="input-panel">
+          <div id="completion-menu" hidden></div>
+          <div class="context">
+            <span id="ctx-cwd" class="chip cwd"></span>
+            <span id="ctx-git" class="chip git" hidden></span>
+            <span id="ctx-status" class="chip status" hidden></span>
+          </div>
+          <div class="editor">
+            <div id="ghost" aria-hidden="true"><span class="typed"></span><span class="hint"></span></div>
+            <textarea id="input" rows="1" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <div id="modal" hidden>
+      <form class="dialog" id="profile-form">
+        <h3 data-i18n="profile"></h3>
+        <label><span data-i18n="name"></span><input id="pf-name" maxlength="40" required /></label>
+        <div class="field"><span data-i18n="icon"></span><div id="pf-icons" class="icons"></div></div>
+        <div class="field"><span data-i18n="color"></span><div id="pf-colors" class="swatches"></div></div>
+        <label><span data-i18n="shellLabel"></span>
+          <select id="pf-shell"><option value="zsh">zsh</option><option value="bash">bash</option></select>
+          <span class="hint" data-i18n="shellHint"></span>
+        </label>
+        <label><span data-i18n="startFolder"></span><input id="pf-dir" data-i18n-placeholder="startFolderPlaceholder" spellcheck="false" /></label>
+        <label>
+          <span data-i18n="envVars"></span>
+          <textarea id="pf-env" rows="4" spellcheck="false" placeholder="AWS_PROFILE=work&#10;NODE_ENV=development"></textarea>
+          <span class="hint" data-i18n="envHint"></span>
+        </label>
+        <div class="actions">
+          <button type="button" id="pf-delete" class="danger"></button>
+          <span class="spacer"></span>
+          <button type="button" id="pf-cancel" data-i18n="cancel"></button>
+          <button type="submit" class="primary" data-i18n="save"></button>
+        </div>
+      </form>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

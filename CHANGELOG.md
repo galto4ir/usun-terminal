@@ -1,0 +1,109 @@
+# Changelog
+
+All notable changes to Usun Terminal are recorded here.
+The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow [Semantic Versioning](https://semver.org).
+
+## [Unreleased]
+
+Nothing yet.
+
+## [0.1.0] - 2026-11-24
+
+The first version of Usun Terminal.
+
+### Added
+
+#### App
+- A native macOS app built with Tauri 2 (Rust) and xterm.js. It is about 12 MB.
+- An app icon made from a 1024 × 1024 master on Apple's icon grid, with a full set of `.icns` sizes.
+- An About window in the style of Dia's. It shows the version and build date, the Tauri version, a copyright line, the MIT License, a link to galto4ir.dev and the dedication: *Named after my daughter, Usun.*
+- English and Mongolian (Монгол) interface. Switch with **EN / МН** in the top-right corner. A Mac set to Mongolian starts in Mongolian.
+- **⌘N** opens a new window on the current profile, and each window has its own tabs. Only the main window saves tabs, but profile changes sync between windows.
+
+#### Profiles (Arc-style)
+- A sidebar with the current profile's tabs in a vertical list. Profile icons sit at the bottom.
+- Switch profiles with a click, a two-finger swipe, **⌥⌘1–9** or **⌥⌘↑/↓**. The tab list slides in the direction you move.
+- Swiping wraps around: after the last profile comes the first.
+- During a swipe the list follows your fingers and pushes back the further you drag. A short swipe springs back.
+- Each profile has its own icon, color, start folder, environment variables and shell (zsh or bash). The sidebar takes on the profile's color.
+- Sessions keep running in the background while you're on another profile.
+- Profiles and their tabs are saved locally and come back when you restart the app.
+
+#### Input editor (Warp-style)
+- A real text box for commands at the bottom of the terminal. **⇧Enter** adds a new line.
+- A context bar shows the profile, current folder, git branch and last exit code.
+- Grey suggestions from your history appear as you type. Accept them with **→** or **⌃F**.
+- A completion menu covers commands, aliases, builtins, files and folders, git branches and `package.json` scripts. It also covers subcommands and flags for `git`, `npm`, `pnpm`, `yarn`, `bun`, `cargo`, `docker` and `brew`.
+- **↑ / ↓** and **⌃R** search your history.
+
+#### Command blocks
+- Each command gets its own block. The folder and run time (for example `~/code (0.042s)`) appear in grey above the command, which is shown in bold.
+- Failed commands are marked in red.
+- Output sits at the bottom of the pane, like Warp's.
+
+#### Tabs
+- Each tab shows the icon and title of the program running in it, such as vim, ssh, node or python.
+- Double-click a tab to rename it. Middle-click closes it.
+- **⌘W** closes the focused tab or pane. With no tabs left, **⌘W** closes the window. **⌘⇧W** always closes the window.
+
+#### Split view (Arc-style)
+- **⌘D** splits right and **⌘⇧D** splits down. **⌘[ / ⌘]** move between panes.
+- Each pane has its own command line. Panes without focus show a preview of what you're typing.
+- Three layouts: side by side, stacked and a 2 × 2 grid.
+- Drag dividers to resize panes.
+- Drag and drop tabs to:
+  - reorder them
+  - combine two tabs into a split
+  - split a tab out of a split view
+  - move a tab to another profile
+- A split shows in the sidebar as a compact card with layout buttons, **⧉ separate** and **× close**.
+
+#### Shells
+- zsh integration that loads your own dotfiles first.
+- bash integration that also works with macOS's built-in bash 3.2.
+- Nested shells keep the integration. That covers `zsh`, `exec zsh` and `bash` run inside a tab.
+- Programs like `vim`, `htop`, `ssh`, `less` and password prompts work normally.
+
+#### Stress test
+- A built-in stress test that runs with `USUN_STRESS=1`. It:
+  - opens 20 tabs
+  - runs commands in every tab
+  - prints 200,000 lines
+  - opens and closes tabs rapidly
+  - builds 5 split tabs of 4 terminals each
+  - opens and closes 3 extra windows
+- It checks that no shells are left running and writes a JSON report.
+
+#### Project
+- README with sections on why Usun exists, its principles, features, shortcuts, how it works and the roadmap.
+- MIT License for the code. The Usun name and icons are excluded; see `TRADEMARKS.md`.
+
+### Fixed
+- The icon and color pickers didn't respond to clicks. The buttons sat inside a `<label>`, and WebKit kept re-clicking the first one.
+- A "Warp would like to access data" prompt appeared because the development build ran as a child of Warp. Installing a real `.app` fixed it.
+- Closing tabs was laggy. Terminals are now cleaned up after the tab disappears, and shells are stopped in the background.
+- Heavy output froze the UI for up to 14.5 s. Output anchoring is now throttled to one update per frame, and the worst freeze is now about 0.2 s.
+- A shell kept running if its tab closed before the shell finished starting.
+- GPU (WebGL) contexts ran out with many tabs. They're now kept only for visible terminals.
+- Running `zsh` inside a tab lost the integration.
+- Extra windows also ran the stress test.
+- Fast profile swiping stacked several sliding lists on top of each other, and each slide jumped back to the edge before starting.
+- When a profile switch wrapped from the last profile to the first, the list slid in the wrong direction.
+
+### Performance
+These numbers are from the built-in stress test on a release build.
+
+| Step | Result |
+|---|---|
+| Open 20 tabs | ~0.4 s |
+| Close a tab | ~1.1 ms |
+| Print 200,000 lines | worst UI freeze ~0.2 s |
+| Whole stress run | ~20–23 s, all checks pass |
+
+### Known issues
+- An occasional hang was seen twice during stress runs: once while waiting for a new shell's prompt and once at exit. It didn't happen again in 14 more runs. The cause isn't known yet, and the stress test now records extra details to help find it.
+- fish is not supported yet.
+- Command descriptions in completions are only in English.
+
+[Unreleased]: #unreleased
+[0.1.0]: #010---2026-11-24

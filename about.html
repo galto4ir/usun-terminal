@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>About Usun Terminal</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ececec; --fg: #1d1d1f; --sub: #3c3c43; --line: rgba(0, 0, 0, 0.1);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root { --bg: #282828; --fg: #f2f2f2; --sub: #d0d0d0; --line: rgba(255, 255, 255, 0.08); }
+      }
+      html, body {
+        margin: 0;
+        background: var(--bg); color: var(--fg);
+        font: 13px -apple-system, BlinkMacSystemFont, sans-serif;
+        -webkit-user-select: none; user-select: none; cursor: default;
+        overflow: hidden;
+      }
+      .titlebar { height: 28px; border-bottom: 1px solid var(--line); }
+      main { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 22px 28px 24px; }
+      img { width: 84px; height: 84px; -webkit-user-drag: none; }
+      h1 { margin: 14px 0 10px; font-size: 14px; font-weight: 700; }
+      p { margin: 0; line-height: 1.45; color: var(--sub); }
+      .gap { margin-top: 12px; }
+      .dedication { margin-top: 10px; font-size: 11.5px; font-style: italic; opacity: 0.6; }
+      a { color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+      a:hover { color: var(--fg); }
+    </style>
+  </head>
+  <body>
+    <div class="titlebar" data-tauri-drag-region></div>
+    <main data-tauri-drag-region>
+      <img src="/app-icon.png" alt="" />
+      <h1>Usun Terminal</h1>
+      <p id="version">Version</p>
+      <p id="engine">Tauri Version</p>
+      <p class="gap">Copyright © 2026 GaltOchir Davaa.</p>
+      <p>Open source under the <a data-href="https://opensource.org/license/mit">MIT License</a>.</p>
+      <p><a data-href="https://galto4ir.dev">galto4ir.dev</a></p>
+      <p class="dedication">Named after my daughter, Usun.</p>
+      <p class="gap">
+        Usun Terminal is made possible by the <a data-href="https://tauri.app">Tauri</a> and
+        <a data-href="https://xtermjs.org">xterm.js</a> open source projects, as well as other
+        <a data-href="https://github.com/xtermjs/xterm.js/blob/master/LICENSE">open source software</a>.
+      </p>
+    </main>
+    <script type="module" src="/src/about.ts"></script>
+  </body>
+</html>
