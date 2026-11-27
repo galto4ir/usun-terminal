@@ -5,7 +5,41 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+- A scrolling test for the stress-test mode (`USUN_STRESS=scroll:…`, see README). It checks that a Claude-style redrawing box stays at the bottom after every frame, and that a scrolled-up view stays put through full redraws. On the old version that view was thrown to the top on all 46 checks.
+- A `probe:` stress-test mode (`USUN_STRESS=probe:claude`) that runs a real program in a tab and records the layout (rows, cursor, anchor offset, screen text), for debugging how programs like Claude Code are shown.
+- Drag a profile's emoji left or right in the bottom bar to reorder profiles. The others slide aside to make room, and **⌥⌘1–9** follow the new order.
+- Right-click a profile icon for **Edit profile…** and **Delete profile**. Delete asks for a second click and says how many tabs it will close. (Before, right-click showed the web view's Reload / Inspect Element menu.)
+- Right-click a sidebar tab for **Rename** and **Close tab**.
+- Drag the sidebar's right edge to resize it (180–420 px). The width is remembered; double-click the edge to reset it. On hover the edge shows only a thin, faint line.
+- With many profiles, the profile icons scroll sideways with the mouse wheel or a swipe, and the current profile is kept in view.
+- Clickable links in terminal output, like Warp's. Hover over a web address or file path to underline it and show a small menu: **Open link / Open file / Open folder [Click]** and, for files, **Show in Finder**. Click the link to open it, for example `http://localhost:3000` from `yarn dev`. Dragging still selects text.
+  - Web links (`https://`, `http://localhost:…`, `mailto:`) open in your default browser.
+  - Markdown files (`.md`, `.markdown`, `.mdx`, …) open in a reading panel on the left of the terminal.
+  - Other files open in their default app, and folders open in Finder.
+- A file path becomes a link only if it exists. Relative paths are resolved from the shell's current folder, and a `:line` suffix such as `README.md:42` is included in the link.
+- Hyperlinks that programs print with OSC 8 (for example `ls --hyperlink`) open the same way.
+- The Markdown panel has a **Rendered / Raw** switch. Raw view shows line numbers and tints headings, lists, quotes and code. A path with `:line` opens on that line in Raw view.
+- The panel header has Warp-style **⋮** and **✕** buttons. The ⋮ menu has Reload, Open in default app and Show in Finder, and a back arrow appears after you follow a link to another Markdown file.
+- Drag the panel's edge to resize it; the width and the Rendered/Raw choice are remembered. Links inside the file work: `#section` links scroll, links to other `.md` files open in the panel, and web links open in the browser.
+- Raw HTML in a Markdown file is shown as text and never runs. Only `https://` images load.
+
+### Fixed
+- Shells no longer inherit Claude Code's session markers (`CLAUDECODE`, `CLAUDE_CODE_CHILD_SESSION`, …) when Usun was started from a Claude Code session. Before, `claude` in such a shell said "Transcript saving is off — inherited CLAUDE_CODE_CHILD_SESSION marker".
+- Programs that park the cursor inside their UI (like Claude Code's trust prompt) no longer have their last lines cut off at the bottom of the terminal.
+- Scrolling while Claude Code (or another program that redraws itself) is running:
+  - Output no longer shakes. Frames a program draws with synchronized output (`ESC[?2026h`) are now painted only once they're complete, and the output stays glued to the bottom of the pane, like Warp's.
+  - When a program clears and reprints the whole screen (`ESC[2J ESC[3J`), and you had scrolled up to read, you stay on the same lines instead of being thrown elsewhere in the output.
+  - Scrolling uses xterm.js 6's new scroll handling, with a slimmer scrollbar.
+
+### Changed
+- The profile switch animation is a little slower (380 ms, was 240 ms) and eases out more softly.
+- Switching profiles no longer wraps around. Swiping or pressing **⌥⌘↑/↓** stops at the first and last profile; a swipe past the end stretches a little and springs back.
+- The profile bar at the bottom of the sidebar is Arc-style: small icons all the same size, the current profile in full color on a faint highlight tinted with its color, and the others grey. The **+** is a clean icon pinned to the right.
+- **+** now creates a profile and switches to it right away, with an icon and color no other profile uses, instead of opening the edit window. Double-clicking a profile icon no longer opens it either. Edit a profile with **⋯** at the top of the sidebar or **⌘,**.
+- Sidebar tabs show a Warp-style **⋮ ✕** pill on their top-right corner on hover, instead of a plain ×. The pill and its ⋮ menu (Rename, Close tab) are tinted with the profile's color.
+- While a program is running, the command line at the bottom is hidden and the program gets the whole pane, like Warp. It comes back when the program exits.
+- Updated xterm.js from 5.5 to 6.0 (`@xterm/addon-fit` 0.11, `@xterm/addon-webgl` 0.19).
 
 ## [0.1.0] - 2026-11-24
 

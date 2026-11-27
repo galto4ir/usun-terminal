@@ -5,6 +5,7 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { renderStats, type TerminalSession } from "./session";
 
 export interface StressApi {
@@ -123,6 +124,18 @@ export async function runStress(api: StressApi) {
       if (mode === "windows-close-exit") await sleep(1500);
     }
     await flush("quick exit test: calling exit_app");
+    await invoke("exit_app");
+    return;
+  }
+  if (mode.startsWith("probe:")) {
+    report.checks.probe = await probe(api, mode.slice("probe:".length));
+    await invoke("write_stress_report", { json: JSON.stringify(report, null, 2) });
+    await invoke("exit_app");
+    return;
+  }
+  if (mode.startsWith("scroll:")) {
+    await scrollTest(api, mode.slice("scroll:".length), report, phase);
+    await invoke("write_stress_report", { json: JSON.stringify(report, null, 2) });
     await invoke("exit_app");
     return;
   }
@@ -270,4 +283,146 @@ export async function runStress(api: StressApi) {
 
   await invoke("write_stress_report", { json: JSON.stringify(report, null, 2) });
   await invoke("exit_app");
+}
+
+/**
+ * Scrolling while a program like Claude Code redraws itself
+ * (USUN_STRESS=scroll:/path/to/fake-program.js, see README).
+ */
+async function scrollTest(
+  api: StressApi,
+  script: string,
+  report: { checks: Record<string, unknown> },
+  phase: (name: string, fn: () => Promise<Record<string, unknown> | void>) => Promise<void>,
+) {
+  const quote = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;
+  const offsetOf = (s: TerminalSession) => {
+    const m = /translateY\((-?[\d.]+)px\)/.exec((s.el.querySelector(".term-inner") as HTMLElement).style.transform);
+    return m ? Number(m[1]) : 0;
+  };
+  const topLine = (s: TerminalSession) => {
+    const b = s.term.buffer.active;
+    return b.getLine(b.viewportY)?.translateToString(true).trim() ?? "";
+  };
+  report.checks.syncOutputSupported = "synchronizedOutputMode" in api.active()!.term.modes;
+  // A hidden window gets its timers slowed to ~1/s by macOS, which would skew the samples.
+  await getCurrentWindow().setFocus().catch(() => {});
+  await sleep(500);
+
+  await phase("scroll: redrawing box stays glued to the bottom", async () => {
+    const s = api.newTab();
+    await waitIdle(s);
+    s.run(`node ${quote(script)} box`);
+    // After each finished frame the last line of output should sit on the bottom edge.
+    // A gap (or overflow) that lasts two samples in a row is something you'd see.
+    const gapPx = () => {
+      const b = s.term.buffer.active;
+      if (b.baseY > 0) return 0;
+      const screen = s.el.querySelector(".xterm-screen") as HTMLElement;
+      const cell = screen.clientHeight / s.term.rows;
+      let last = b.cursorY + 1; // the cursor's line counts, as it does for the app
+      for (let y = s.term.rows - 1; y >= last; y--)
+        if (b.getLine(y)?.translateToString(true)) {
+          last = y + 1;
+          break;
+        }
+      return Math.round(screen.clientHeight - (offsetOf(s) + last * cell));
+    };
+    const t0 = performance.now();
+    let samples = 0, offBottom = 0, worst = 0, prevBad = false;
+    while (s.state === "running" || performance.now() - t0 < 300) {
+      if (performance.now() - t0 > 15000) throw new Error(`still ${s.state} after 15s:\n${screenTail(s)}`);
+      // Read what was just painted: after this frame's callbacks, before the next write.
+      await frame();
+      await sleep(0);
+      if (s.term.modes.synchronizedOutputMode || s.state !== "running") continue;
+      const gap = Math.abs(gapPx());
+      const bad = gap > 4;
+      if (bad && prevBad) {
+        offBottom++;
+        worst = Math.max(worst, gap);
+      }
+      prevBad = bad;
+      samples++;
+    }
+    api.closeTab(s);
+    return { samples, timesNotAtBottom: offBottom, worstGapPx: worst };
+  });
+
+  let redrawTab: TerminalSession | null = null;
+  await phase("scroll: reading scrolled-up output during full redraws", async () => {
+    const s = (redrawTab = api.newTab());
+    await waitIdle(s);
+    s.run(`node ${quote(script)} redraw`);
+    await sleep(500);
+    s.term.scrollLines(-40);
+    await frame();
+    const reading = topLine(s);
+    let checks = 0, moved = 0;
+    const seen = new Set<string>();
+    while (s.state === "running") {
+      await sleep(60);
+      const now = topLine(s);
+      checks++;
+      if (now !== reading) {
+        moved++;
+        seen.add(now);
+      }
+    }
+    return { reading, checks, timesViewMoved: moved, viewMovedTo: [...seen].slice(0, 5) };
+  });
+
+  await phase("scroll: mouse wheel scrolls the output", async () => {
+    const s = redrawTab!;
+    s.term.scrollToBottom();
+    await frame();
+    const before = s.term.buffer.active.viewportY;
+    const target = s.el.querySelector(".xterm-screen") as HTMLElement;
+    for (let i = 0; i < 6; i++) {
+      target.dispatchEvent(new WheelEvent("wheel", { deltaY: -60, deltaMode: 0, bubbles: true, cancelable: true }));
+      await frame();
+    }
+    await sleep(300);
+    const after = s.term.buffer.active.viewportY;
+    api.closeTab(s);
+    return { viewportYBefore: before, viewportYAfter: after, linesScrolled: before - after };
+  });
+}
+
+/** Run a real program (e.g. claude) and record what the layout looks like. */
+async function probe(api: StressApi, cmd: string) {
+  await getCurrentWindow().setFocus().catch(() => {});
+  const s = api.newTab();
+  await waitIdle(s);
+  const snap = (label: string) => {
+    const b = s.term.buffer.active;
+    const inner = s.el.querySelector(".term-inner") as HTMLElement;
+    const clip = s.el.querySelector(".term-clip") as HTMLElement;
+    const screen = s.el.querySelector(".xterm-screen") as HTMLElement;
+    const lines: string[] = [];
+    for (let i = 0; i < b.length; i++) lines.push(`${String(i).padStart(3)}| ${b.getLine(i)?.translateToString(true) ?? ""}`);
+    const slider = s.el.querySelector(".xterm-scrollable-element .scrollbar .slider") as HTMLElement | null;
+    const bars = [...s.el.querySelectorAll<HTMLElement>(".xterm-scrollable-element > .scrollbar")].map((e) => ({
+      cls: e.className, w: e.offsetWidth, h: e.offsetHeight, bg: getComputedStyle(e).backgroundColor,
+    }));
+    return {
+      label, state: s.state, footerHidden: s.footer.hidden, rows: s.term.rows, cursorY: b.cursorY, baseY: b.baseY, viewportY: b.viewportY, length: b.length,
+      sync: s.term.modes.synchronizedOutputMode, transform: inner.style.transform,
+      clipH: clip.clientHeight, screenH: screen?.clientHeight, cell: screen ? screen.clientHeight / s.term.rows : 0,
+      slider: slider ? { bg: getComputedStyle(slider).backgroundColor, h: slider.offsetHeight } : null, bars,
+      lines: lines.slice(-30),
+    };
+  };
+  const out: unknown[] = [snap("idle before")];
+  s.run(cmd);
+  for (const t of [1500, 4000, 7000]) {
+    await sleep(t - (t === 1500 ? 0 : t === 4000 ? 1500 : 4000));
+    out.push(snap(`${t}ms after start`));
+  }
+  s.write("\x03");
+  await sleep(400);
+  s.write("\x03");
+  await sleep(1500);
+  out.push(snap("after ctrl-c"));
+  return out;
 }

@@ -162,3 +162,43 @@ pub async fn package_scripts(cwd: String) -> Vec<String> {
         .map(|o| o.keys().cloned().collect())
         .unwrap_or_default()
 }
+
+/// "file", "dir", or None when nothing is at `path`. Used to decide whether text in
+/// the terminal is a clickable path.
+#[tauri::command]
+pub async fn path_kind(path: String) -> Option<&'static str> {
+    let m = std::fs::metadata(&path).ok()?;
+    Some(if m.is_dir() { "dir" } else { "file" })
+}
+
+/// Reads a text file for the Markdown panel (at most 4 MB).
+#[tauri::command]
+pub async fn read_text_file(path: String) -> Result<String, String> {
+    let m = std::fs::metadata(&path).map_err(|e| e.to_string())?;
+    if !m.is_file() {
+        return Err("not a file".into());
+    }
+    if m.len() > 4 * 1024 * 1024 {
+        return Err("file is too large to preview".into());
+    }
+    let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// Opens a file or folder in its default app (Finder for folders).
+#[tauri::command]
+pub fn open_path(path: String) -> Result<(), String> {
+    if !Path::new(&path).is_absolute() || std::fs::metadata(&path).is_err() {
+        return Err("no such file".into());
+    }
+    std::process::Command::new("open").arg("--").arg(&path).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// Selects a file or folder in a Finder window.
+#[tauri::command]
+pub fn reveal_path(path: String) -> Result<(), String> {
+    if !Path::new(&path).is_absolute() || std::fs::metadata(&path).is_err() {
+        return Err("no such file".into());
+    }
+    std::process::Command::new("open").arg("-R").arg("--").arg(&path).spawn().map(|_| ()).map_err(|e| e.to_string())
+}

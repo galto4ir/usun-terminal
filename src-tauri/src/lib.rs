@@ -86,10 +86,10 @@ fn show_about(app: &AppHandle) {
         .build();
 }
 
-/// Open a web or mail link in the default app. Only https:// and mailto: are allowed.
+/// Open a web or mail link in the default app. Only http(s):// and mailto: are allowed.
 #[tauri::command]
 fn open_external(url: String) -> Result<(), String> {
-    if !(url.starts_with("https://") || url.starts_with("mailto:")) {
+    if !(url.starts_with("https://") || url.starts_with("http://") || url.starts_with("mailto:")) {
         return Err("unsupported link".into());
     }
     std::process::Command::new("open").arg(&url).spawn().map(|_| ()).map_err(|e| e.to_string())
@@ -159,6 +159,10 @@ pub fn run() {
             fsinfo::git_branch,
             fsinfo::git_branches,
             fsinfo::package_scripts,
+            fsinfo::path_kind,
+            fsinfo::read_text_file,
+            fsinfo::open_path,
+            fsinfo::reveal_path,
             open_external,
             new_window,
             pty::pty_count,

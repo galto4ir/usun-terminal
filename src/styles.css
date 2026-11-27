@@ -29,6 +29,7 @@ html, body {
 /* ───────── Sidebar: Arc-style spaces ───────── */
 
 #sidebar {
+  position: relative;
   width: 240px;
   flex: none;
   display: flex;
@@ -68,7 +69,7 @@ html, body {
 #tabs-viewport { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .tab-panel {
   position: absolute; inset: 0;
-  list-style: none; margin: 0; padding: 0 0 8px;
+  list-style: none; margin: 0; padding: 10px 0 8px; /* room for the first tab's ⋮ ✕ pill */
   overflow-y: auto;
 }
 .tab-panel.leaving { pointer-events: none; }
@@ -137,39 +138,59 @@ html, body {
 .tab .close:hover { background: rgba(255, 255, 255, 0.12); color: var(--fg); }
 
 #space-bar {
-  display: flex; align-items: center; gap: 4px;
-  padding: 8px 8px 10px 10px;
+  display: flex; align-items: center; gap: 6px;
+  height: 44px; flex: none;
+  padding: 0 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.05);
 }
-#space-icons { flex: 1; display: flex; gap: 2px; justify-content: center; overflow-x: auto; scrollbar-width: none; }
+#space-icons {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; gap: 2px;
+  overflow-x: auto; scrollbar-width: none;
+}
+/* Centered while they fit; once they overflow, every icon can still be scrolled to
+   (justify-content: center would cut off the first ones). */
+#space-icons > :first-child { margin-left: auto; }
+#space-icons > :last-child { margin-right: auto; }
 #space-icons::-webkit-scrollbar { display: none; }
+/* Arc-style: every profile the same small size; the current one in full color
+   with a faint highlight, the others grey. */
 .space-icon {
   --pc: var(--accent);
   position: relative;
-  width: 30px; height: 30px; flex: none;
-  border: 0; border-radius: 8px;
+  width: 26px; height: 26px; flex: none;
+  display: grid; place-items: center;
+  border: 0; border-radius: 7px; padding: 0;
   background: transparent;
-  font-size: 15px; cursor: pointer;
-  filter: grayscale(1); opacity: 0.45;
+  font-size: 13px; line-height: 1; cursor: pointer;
+  filter: grayscale(1); opacity: 0.4;
   transition: opacity 0.15s, filter 0.15s, background 0.15s, transform 0.15s;
 }
-.space-icon:hover { opacity: 0.8; filter: grayscale(0.3); }
-.space-icon.active { filter: none; opacity: 1; background: color-mix(in srgb, var(--pc) 22%, transparent); }
-.space-icon.active::after {
-  content: ""; position: absolute; left: 50%; bottom: -3px;
-  width: 4px; height: 4px; margin-left: -2px; border-radius: 50%;
-  background: var(--pc);
+.space-icon:hover { opacity: 0.8; filter: grayscale(0.2); background: rgba(255, 255, 255, 0.06); }
+.space-icon.active {
+  filter: none; opacity: 1;
+  background: color-mix(in srgb, var(--pc) 16%, rgba(255, 255, 255, 0.07));
 }
+/* Reordering by drag: the dragged emoji follows the pointer, the rest slide aside. */
+.space-icon.dragging {
+  z-index: 2; transition: none; cursor: grabbing;
+  filter: none; opacity: 1;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+#space-icons.reordering .space-icon:not(.dragging) { transition: transform 0.18s cubic-bezier(.22,1,.36,1); }
 .space-icon.running::after {
   content: ""; position: absolute; right: 3px; top: 3px;
   width: 6px; height: 6px; border-radius: 50%; background: #7bd88f;
 }
+/* Pinned to the right; the profile icons scroll if there are many. */
 #new-profile {
-  width: 30px; height: 30px; flex: none;
-  border: 0; border-radius: 8px;
-  background: transparent; color: var(--muted);
-  font-size: 19px; line-height: 28px; cursor: pointer;
+  width: 26px; height: 26px; flex: none;
+  display: grid; place-items: center;
+  border: 0; border-radius: 9px; padding: 0;
+  background: transparent; color: var(--muted); cursor: pointer;
 }
+#new-profile svg { width: 15px; height: 15px; }
 #new-profile:hover { background: rgba(255, 255, 255, 0.07); color: var(--fg); }
 
 /* ───────── Main area ───────── */
@@ -209,6 +230,7 @@ html, body {
 .term-view.split .term-clip { margin: 10px 10px 4px 16px; transition: opacity 0.15s; }
 .term-view.split:not(.focused) .term-clip { opacity: 0.5; }
 .pane-footer { flex: none; position: relative; z-index: 3; }
+.pane-footer[hidden] { display: none; }
 
 /* Command line preview in panes that don't have focus */
 .pane-preview {
@@ -267,8 +289,9 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   background: color-mix(in srgb, var(--pc) 30%, transparent);
 }
 .xterm .xterm-viewport { background: transparent !important; }
-.xterm-viewport::-webkit-scrollbar { width: 8px; }
-.xterm-viewport::-webkit-scrollbar-thumb { background: #2a2d37; border-radius: 4px; }
+/* xterm 6 draws its own scrollbar: no edge shadow, rounded thumb. */
+.xterm { --vscode-scrollbar-shadow: transparent; }
+.xterm .xterm-scrollable-element > .scrollbar > .slider { border-radius: 4px; }
 
 /* Command blocks, Warp-style: a divider above each command, folder + duration on the right. */
 .block-header {
@@ -488,3 +511,191 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .tab-group.active .tab.pane.focused { background: rgba(255, 255, 255, 0.14); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
 .tab-group.active .tab.pane.focused .glyph:not(.program) { color: var(--accent); }
 .tab-group .tab.pane.running .glyph::after { width: 7px; height: 7px; }
+
+/* ───────── Markdown panel (left of the terminal) ───────── */
+
+#md-panel {
+  position: relative; flex: none;
+  min-width: 260px; height: 100vh;
+  display: flex; flex-direction: column;
+  background: var(--bg-2);
+  border-right: 1px solid var(--border);
+}
+#md-panel[hidden] { display: none; }
+.md-head {
+  height: 38px; flex: none;
+  display: flex; align-items: center; gap: 2px; padding: 0 6px 0 10px;
+  border-bottom: 1px solid var(--border);
+}
+.md-head button {
+  width: 24px; height: 24px; flex: none;
+  border: 0; border-radius: 6px; background: transparent;
+  color: var(--muted); font: inherit; font-size: 13px; cursor: pointer;
+}
+.md-head button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); color: var(--fg); }
+.md-head button:disabled { opacity: 0.3; cursor: default; }
+
+.md-title { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; padding: 0 6px; overflow: hidden; white-space: nowrap; }
+.md-name { color: var(--fg); font-weight: 600; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
+.md-path { color: var(--dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+.md-resize {
+  position: absolute; top: 0; right: -3px; bottom: 0; width: 6px;
+  cursor: col-resize; z-index: 5;
+}
+
+body.resizing-md { cursor: col-resize; }
+body.resizing-md #terminals { pointer-events: none; }
+
+.md-body {
+  flex: 1; min-height: 0; overflow: auto;
+  padding: 18px 24px 40px;
+  font-size: 13.5px; line-height: 1.6; color: #c9cdd8;
+  user-select: text; -webkit-user-select: text;
+  overflow-wrap: anywhere;
+}
+.md-body > :first-child { margin-top: 0; }
+.md-body h1, .md-body h2, .md-body h3, .md-body h4, .md-body h5, .md-body h6 {
+  color: var(--fg); line-height: 1.3; margin: 1.4em 0 0.5em; font-weight: 650;
+}
+.md-body h1 { font-size: 1.7em; padding-bottom: 0.3em; border-bottom: 1px solid var(--border); }
+.md-body h2 { font-size: 1.35em; padding-bottom: 0.25em; border-bottom: 1px solid var(--border); }
+.md-body h3 { font-size: 1.15em; }
+.md-body h4, .md-body h5, .md-body h6 { font-size: 1em; }
+.md-body p, .md-body ul, .md-body ol, .md-body blockquote, .md-body pre, .md-body table { margin: 0 0 0.9em; }
+.md-body ul, .md-body ol { padding-left: 1.6em; }
+.md-body li + li { margin-top: 0.2em; }
+.md-body li > input[type="checkbox"] { margin: 0 0.4em 0 -1.3em; vertical-align: middle; }
+.md-body a { color: #8dbcff; cursor: pointer; text-decoration: none; }
+.md-body a:hover { text-decoration: underline; }
+.md-body code {
+  font-family: var(--mono); font-size: 0.88em;
+  background: rgba(255, 255, 255, 0.07); padding: 0.12em 0.38em; border-radius: 4px;
+}
+.md-body pre {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+  padding: 12px 14px; overflow: auto; line-height: 1.45;
+}
+.md-body pre code { background: none; padding: 0; font-size: 12px; overflow-wrap: normal; white-space: pre; }
+.md-body blockquote { margin-left: 0; padding: 0 1em; color: var(--muted); border-left: 3px solid #343846; }
+.md-body hr { border: 0; border-top: 1px solid var(--border); margin: 1.6em 0; }
+.md-body table { border-collapse: collapse; display: block; overflow: auto; }
+.md-body th, .md-body td { border: 1px solid var(--border); padding: 5px 10px; }
+.md-body th { background: rgba(255, 255, 255, 0.04); color: var(--fg); }
+.md-body img { max-width: 100%; border-radius: 6px; }
+.md-body .md-img-alt { color: var(--dim); font-size: 0.92em; }
+.md-body .md-error { color: var(--red); }
+
+.md-mode {
+  display: flex; flex: none; margin: 0 4px; padding: 2px;
+  border: 1px solid var(--border); border-radius: 7px; background: var(--bg);
+}
+.md-head .md-mode button {
+  width: auto; height: 22px; padding: 0 9px; font-size: 11.5px; border-radius: 5px;
+}
+.md-head .md-mode button.sel { background: rgba(255, 255, 255, 0.1); color: var(--fg); }
+
+.md-body.raw { padding: 12px 0 40px; font-family: var(--mono); font-size: 12px; line-height: 1.55; overflow-wrap: normal; }
+.md-line { display: flex; white-space: pre-wrap; }
+.md-line .n { flex: none; width: 46px; padding-right: 14px; text-align: right; color: var(--dim); user-select: none; -webkit-user-select: none; }
+.md-line .t { flex: 1; min-width: 0; padding-right: 16px; overflow-wrap: anywhere; }
+.md-line.hit { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.md-line .heading { color: #ff9ad5; }
+.md-line .list { color: #d9dce5; }
+.md-line .quote { color: var(--muted); }
+.md-line .code { color: #86e3f0; }
+
+/* Hover menu on links in terminal output. */
+.link-tip {
+  position: fixed; z-index: 100;
+  display: flex; align-items: center;
+  padding: 3px; border-radius: 8px;
+  background: #2a2d38; border: 1px solid #3a3e4c;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  font-size: 12px; white-space: nowrap;
+}
+.link-tip[hidden] { display: none; }
+.link-tip button {
+  border: 0; background: transparent; color: var(--fg);
+  font: inherit; padding: 4px 9px; border-radius: 5px; cursor: pointer;
+}
+.link-tip button:hover { background: rgba(255, 255, 255, 0.1); }
+.link-tip .key { color: var(--muted); }
+.link-tip .sep { width: 1px; height: 14px; background: #4a4f5e; margin: 0 2px; }
+
+/* Warp-style ⋮ / ✕ pill in the panel header. */
+.md-actions {
+  display: flex; flex: none; gap: 2px; padding: 2px; margin-left: 2px;
+  border-radius: 8px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border);
+}
+.md-head .md-actions button { width: 24px; height: 22px; display: grid; place-items: center; border-radius: 5px; }
+.md-head .md-actions button.on { background: rgba(255, 255, 255, 0.12); color: var(--fg); }
+.md-head button svg { display: block; }
+.md-back { display: grid; place-items: center; }
+.md-back[hidden] { display: none; }
+.md-menu {
+  position: absolute; top: 34px; right: 8px; z-index: 10;
+  display: flex; flex-direction: column; min-width: 190px; padding: 4px;
+  background: #22242d; border: 1px solid #343846; border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.md-menu[hidden] { display: none; }
+.md-head .md-menu button {
+  width: auto; height: 28px; padding: 0 10px; text-align: left;
+  color: var(--fg); font-size: 12.5px;
+}
+
+/* Warp-style ⋮ / ✕ pill on a sidebar tab's top-right corner. */
+.tab-actions {
+  position: absolute; top: -9px; right: 8px; z-index: 4;
+  display: flex; gap: 2px; padding: 2px;
+  /* tinted with the profile color, like the sidebar */
+  background: color-mix(in srgb, var(--accent) 12%, #24252b);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, #34363e);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  opacity: 0; pointer-events: none; transition: opacity 0.12s;
+}
+.tab:hover .tab-actions, .tab.menu-open .tab-actions { opacity: 1; pointer-events: auto; }
+.tab-actions button {
+  width: 24px; height: 22px; padding: 0; border: 0; border-radius: 6px;
+  display: grid; place-items: center;
+  background: transparent; color: var(--muted); cursor: pointer;
+}
+.tab-actions button:hover, .tab.menu-open .tab-actions .more { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--fg); }
+.tab-actions svg, .tab .close svg { display: block; }
+.tab .close { display: grid; place-items: center; }
+.drag-ghost .tab-actions { display: none; }
+
+.tab-menu {
+  position: fixed; z-index: 100;
+  display: flex; flex-direction: column; min-width: 150px; padding: 4px;
+  background: color-mix(in srgb, var(--accent) 10%, #202127);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, #34363e);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.tab-menu button {
+  height: 28px; padding: 0 10px; text-align: left;
+  border: 0; border-radius: 5px; background: transparent;
+  color: var(--fg); font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.tab-menu button:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.tab-menu button:disabled { opacity: 0.4; cursor: default; background: transparent; }
+.tab-menu button.danger { color: var(--red); }
+.tab-menu button.danger.armed { background: color-mix(in srgb, var(--red) 18%, transparent); }
+
+/* Sidebar resize handle on its right edge. */
+.sidebar-resize {
+  position: absolute; top: 0; right: -3px; bottom: 0; width: 6px;
+  cursor: col-resize; z-index: 20;
+}
+/* Hover shows a thin, faint line over the border; the wide area is just for grabbing. */
+.sidebar-resize::after, .md-resize::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 2px; width: 1px;
+  background: rgba(255, 255, 255, 0.18);
+  opacity: 0; transition: opacity 0.15s;
+}
+.sidebar-resize:hover::after, body.resizing-sidebar .sidebar-resize::after,
+.md-resize:hover::after, body.resizing-md .md-resize::after { opacity: 1; }
+body.resizing-sidebar { cursor: col-resize; }
+body.resizing-sidebar #terminals, body.resizing-sidebar #md-panel { pointer-events: none; }

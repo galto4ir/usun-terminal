@@ -3,6 +3,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { basename, prettyPath } from "./util";
+import { linkProvider, type LinkTarget } from "./links";
 
 /**
  * starting: shell is loading, no prompt seen yet
@@ -20,6 +21,10 @@ export interface SessionHooks {
   onShellInfo(key: string, value: string): void;
   /** The user clicked into this pane. */
   onFocus(s: TerminalSession): void;
+  /** A link or file path in the output was clicked. */
+  onLink(s: TerminalSession, target: LinkTarget): void;
+  /** "Show in Finder" from a link's hover menu. */
+  onReveal(path: string): void;
 }
 
 /** Position inside the terminal area, as fractions (0–1). */
@@ -71,6 +76,9 @@ export const THEME = {
   brightMagenta: "#d8b6ff",
   brightCyan: "#86e3f0",
   brightWhite: "#ffffff",
+  scrollbarSliderBackground: "rgba(255, 255, 255, 0.12)",
+  scrollbarSliderHoverBackground: "rgba(255, 255, 255, 0.2)",
+  scrollbarSliderActiveBackground: "rgba(255, 255, 255, 0.28)",
 };
 
 export class TerminalSession {
@@ -94,6 +102,12 @@ export class TerminalSession {
   private gl: WebglAddon | null = null;
   private glTimer: number | undefined;
   private anchorQueued = false;
+  /** Bottom-anchor offset (px) currently applied. */
+  private anchorOffset = 0;
+  /** Absolute buffer line where the running command's output starts. */
+  private outputStart = 0;
+  /** Set when a program wiped the scrollback while the user was scrolled up. */
+  private keepView: { top: number; until: number } | null = null;
 
   state: SessionState = "starting";
   cwd = "";
@@ -132,9 +146,23 @@ export class TerminalSession {
       allowProposedApi: true,
       macOptionIsMeta: false,
       theme: THEME,
+      // OSC 8 hyperlinks that programs print (ls --hyperlink, gcc, etc.).
+      linkHandler: {
+        allowNonHttpProtocols: true,
+        activate: (_e, uri) => {
+          if (uri.startsWith("file://")) {
+            const path = decodeURIComponent(uri.replace(/^file:\/\/[^/]*/, ""));
+            this.hooks.onLink(this, { kind: "file", path });
+          } else this.hooks.onLink(this, { kind: "url", url: uri });
+        },
+      },
     });
     this.term.loadAddon(this.fit);
     this.term.open(this.inner);
+    this.term.registerLinkProvider(linkProvider(this.term, () => this.cwd, {
+        open: (t) => this.hooks.onLink(this, t),
+        reveal: (p) => this.hooks.onReveal(p),
+      }));
 
     this.term.parser.registerOscHandler(133, (data) => {
       const [kind, arg] = data.split(";");
@@ -159,6 +187,30 @@ export class TerminalSession {
         this.hooks.onShellInfo(key, value);
       }
       return true;
+    });
+
+    // Full-screen redraws (Claude Code and other Ink apps send ESC[2J ESC[3J ESC[H)
+    // throw away the scrollback and print it all again. If the user had scrolled up
+    // to read, put them back on the same lines instead of wherever xterm lands.
+    this.term.parser.registerCsiHandler({ final: "J" }, (params) => {
+      if (params[0] !== 3) return false;
+      const b = this.term.buffer.active;
+      if (b.type === "normal" && b.viewportY < b.baseY) {
+        // The program reprints its own output from the top, so the line the user was
+        // on moves up by however much came before that output.
+        const top = Math.max(0, b.viewportY - (this.state === "running" ? this.outputStart : 0));
+        this.keepView = { top, until: performance.now() + 400 };
+      }
+      this.outputStart = 0;
+      return false; // let xterm clear as usual
+    });
+    this.term.onWriteParsed(() => {
+      const k = this.keepView;
+      if (!k) return;
+      if (performance.now() > k.until) this.keepView = null;
+      // The reprint can arrive in several chunks: keep re-applying until it's long enough.
+      else if (this.term.buffer.active.viewportY !== Math.min(k.top, this.term.buffer.active.baseY))
+        this.term.scrollToLine(k.top);
     });
 
     this.term.onData((d) => {
@@ -286,11 +338,14 @@ export class TerminalSession {
   }
 
   private updateAnchor() {
+    // Mid-frame (synchronized output): the cursor is wherever the program left it
+    // while drawing. Wait for the finished frame.
+    if (this.term.modes.synchronizedOutputMode) return this.scheduleAnchorLater();
     const b = this.term.buffer.active;
     const rows = this.term.rows;
     // Screen is full (or a full-screen app is open): nothing to shift, no layout reads.
     if (b.type !== "normal" || b.baseY > 0) {
-      if (this.inner.style.transform) this.inner.style.transform = "";
+      this.setAnchor(0);
       return;
     }
     let used = rows;
@@ -300,10 +355,32 @@ export class TerminalSession {
       // header line above it. Neither has content yet, so don't count them.
       used = this.state === "idle" ? Math.max(0, b.cursorY - 1) : b.cursorY + 1;
     }
+    // Programs like Claude Code park the cursor inside their UI (on the selected
+    // option or the input), with more lines below it. Count down to the last line
+    // that has text, or those lines get pushed off the bottom.
+    if (this.state !== "idle") {
+      for (let y = rows - 1; y >= used; y--) {
+        if (b.getLine(b.baseY + y)?.translateToString(true)) {
+          used = y + 1;
+          break;
+        }
+      }
+    }
     const screen = this.inner.querySelector<HTMLElement>(".xterm-screen");
     const cell = screen && rows ? screen.clientHeight / rows : 0;
-    const offset = Math.max(0, rows - used) * cell;
-    this.inner.style.transform = offset ? `translateY(${Math.round(offset)}px)` : "";
+    this.setAnchor(Math.round(Math.max(0, rows - used) * cell));
+  }
+
+  private setAnchor(offset: number) {
+    if (offset === this.anchorOffset && (offset !== 0 || !this.inner.style.transform)) return;
+    this.anchorOffset = offset;
+    this.inner.style.transform = offset ? `translateY(${offset}px)` : "";
+  }
+
+  private anchorLater: number | undefined;
+  private scheduleAnchorLater() {
+    clearTimeout(this.anchorLater);
+    this.anchorLater = window.setTimeout(() => this.scheduleAnchor(), 50);
   }
 
   setRect(r: Rect) {
@@ -384,6 +461,7 @@ export class TerminalSession {
     if (!m || m.isDisposed) return;
     const buf = this.term.buffer.active;
     const height = Math.max(1, buf.baseY + buf.cursorY - m.line);
+    this.outputStart = buf.baseY + buf.cursorY;
     const block: Block = { failed: false, el: null, meta: prettyPath(this.cwd), cwd: this.cwd, started: performance.now() };
     const deco = this.term.registerDecoration({ marker: m, x: 0, width: this.term.cols, height, layer: "top" });
     deco?.onRender((el) => {

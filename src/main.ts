@@ -9,6 +9,9 @@ import { history } from "./history";
 import { basename, el, getHome, prettyPath, setHome } from "./util";
 import { applyStatic, getLang, setLang, t } from "./i18n";
 import { runStress } from "./stress";
+import { MarkdownPanel, isMarkdown } from "./mdpanel";
+import type { LinkTarget } from "./links";
+import { ICON_CLOSE, ICON_MORE, ICON_PLUS } from "./icons";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const spaceTitle = $("space-title");
@@ -33,6 +36,20 @@ const ctxStatus = $("ctx-status");
 const COLORS = ["#f5a524", "#6aa8ff", "#7bd88f", "#c79bff", "#ff6b6b", "#5ed4e6", "#ff9ad5", "#d9dce5"];
 const ICONS = ["⚡", "🪐", "🔥", "💰", "🌸", "🧪", "🛠", "🎮", "🚀", "🌙", "🐳", "📦", "🧠", "🎨", "🏠", "💼"];
 const MAX_PANES = 4;
+
+// ───────────────────────── Links ─────────────────────────
+
+const openPath = (path: string) => invoke("open_path", { path }).catch(() => {});
+/** Reading panel on the left of the terminal for Markdown files clicked in output. */
+const revealPath = (path: string) => invoke("reveal_path", { path }).catch(() => {});
+const mdPanel = new MarkdownPanel($("app"), $("main"), openPath, revealPath);
+
+/** A click on a link or file path in terminal output. */
+function openLink(target: LinkTarget) {
+  if (target.kind === "url") invoke("open_external", { url: target.url }).catch(() => {});
+  else if (!target.isDir && isMarkdown(target.path)) mdPanel.open(target.path, target.line);
+  else openPath(target.path);
+}
 
 type Dir = "row" | "column";
 type ShellKind = "zsh" | "bash";
@@ -334,7 +351,8 @@ function applyProfileColor(p: Profile) {
 // Arc-style slide: the old tab list leaves, the new one comes in from the other side.
 // `from` is where the list already is (px) when a swipe was dragging it, so the
 // motion continues from under the fingers instead of jumping.
-const SLIDE = { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" };
+// A little slower, with a soft ease-out (easeOutQuint) so it settles gently.
+const SLIDE = { duration: 380, easing: "cubic-bezier(.22,1,.36,1)" };
 let swipeOffset = 0;
 function slideOut(dir: number) {
   // Fast switching: drop any list still leaving and finish the one coming in.
@@ -417,6 +435,8 @@ function newTab(
     onFocus(sess) {
       if (sess !== active && !drag) activateTab(sess);
     },
+    onLink: (_sess, target) => openLink(target),
+    onReveal: revealPath,
   });
   s.customTitle = title;
   owner.set(s, p);
@@ -667,17 +687,30 @@ function cyclePane(dir: number) {
   activateTab(panes[(panes.indexOf(active) + dir + panes.length) % panes.length]);
 }
 
+/** Next/previous profile. Stops at the first and last one (no wrap-around). */
 function cycleProfile(dir: number) {
-  if (!current || profiles.length < 2) return;
-  // Wraps around: past the last profile comes the first, and the slide keeps going the same way.
-  switchProfile(profiles[(profiles.indexOf(current) + dir + profiles.length) % profiles.length], dir);
+  if (!current) return;
+  const next = profiles[profiles.indexOf(current) + dir];
+  if (next) switchProfile(next, dir);
 }
 
+/** Whether there is a profile to move to in this direction (1 = next, -1 = previous). */
+function canCycle(dir: number) {
+  return !!current && !!profiles[profiles.indexOf(current) + dir];
+}
+
+/** + creates a profile and switches to it right away; edit it later with ⋯ or ⌘,. */
 function addProfile() {
-  const p = makeProfile({ name: t("profileN", { n: profiles.length + 1 }), updated: Date.now() });
+  // An icon and color no other profile uses, so the new one is easy to tell apart.
+  const unused = <T,>(all: T[], used: T[]) => all.find((x) => !used.includes(x)) ?? all[profiles.length % all.length];
+  const p = makeProfile({
+    name: t("profileN", { n: profiles.length + 1 }),
+    icon: unused(ICONS, profiles.map((q) => q.icon)),
+    color: unused(COLORS, profiles.map((q) => q.color)),
+    updated: Date.now(),
+  });
   profiles.push(p);
-  switchProfile(p);
-  openEditor(p, true);
+  switchProfile(p, 1);
 }
 
 function deleteProfile(p: Profile) {
@@ -1039,7 +1072,7 @@ function render() {
 
 /** Space title at the top of the sidebar and the profile icons at the bottom. */
 function renderSpaces() {
-  if (!current) return;
+  if (!current || profileDragging) return;
   (spaceTitle.querySelector(".icon") as HTMLElement).textContent = current.icon;
   (spaceTitle.querySelector(".name") as HTMLElement).textContent = current.name;
   spaceIcons.replaceChildren(
@@ -1051,10 +1084,141 @@ function renderSpaces() {
       b.style.setProperty("--pc", p.color);
       b.title = `${p.name}${i < 9 ? `  (⌥⌘${i + 1})` : ""}`;
       b.addEventListener("click", () => switchProfile(p));
-      b.addEventListener("dblclick", () => openEditor(p));
+      b.draggable = false;
+      b.addEventListener("dragstart", (e) => e.preventDefault()); // no native WebKit drag
+      b.addEventListener("mousedown", (e) => startProfileDrag(e, b));
+      b.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        const tabs = sessionsOf(p).length;
+        showTabMenu(b, [
+          { label: t("editProfile"), run: () => openEditor(p) },
+          {
+            label: t("deleteProfile"),
+            confirm: t("deleteProfileConfirm", { n: tabs }),
+            disabled: profiles.length < 2,
+            run: () => deleteProfile(p),
+          },
+        ]);
+      });
       return b;
     }),
   );
+  // Keep the current profile in view when the row scrolls.
+  const cur = spaceIcons.querySelector<HTMLElement>(".space-icon.active");
+  if (cur) {
+    const left = cur.offsetLeft - spaceIcons.offsetLeft;
+    if (left < spaceIcons.scrollLeft) spaceIcons.scrollLeft = left - 8;
+    else if (left + cur.offsetWidth > spaceIcons.scrollLeft + spaceIcons.clientWidth)
+      spaceIcons.scrollLeft = left + cur.offsetWidth - spaceIcons.clientWidth + 8;
+  }
+}
+
+/**
+ * Drag a profile's emoji sideways to reorder profiles. The others slide aside to
+ * make room; the new order is saved (and ⌥⌘1–9 follow it). A plain click still switches.
+ */
+let profileDragging = false;
+function startProfileDrag(e: MouseEvent, b: HTMLElement) {
+  if (e.button !== 0) return;
+  e.preventDefault(); // keeps WebKit from starting a text/element drag
+  const icons = [...spaceIcons.querySelectorAll<HTMLElement>(".space-icon")];
+  const from = icons.indexOf(b);
+  if (from < 0 || icons.length < 2) return;
+  const centers = icons.map((i) => {
+    const r = i.getBoundingClientRect();
+    return r.left + r.width / 2;
+  });
+  const step = centers[1] - centers[0]; // icons are all the same size
+  const startX = e.clientX;
+  let started = false;
+  let to = from;
+  const move = (ev: MouseEvent) => {
+    const dx = ev.clientX - startX;
+    if (!started) {
+      if (Math.abs(dx) < 5) return;
+      started = true;
+      profileDragging = true; // hold off re-rendering the row (shell output re-renders it)
+      b.classList.add("dragging");
+      spaceIcons.classList.add("reordering");
+    }
+    // Stay inside the row, but allow half a slot past the ends: an icon counts as
+    // passed once the pointer is beyond its center, so the end slots must be reachable.
+    const x = Math.min(Math.max(centers[from] + dx, centers[0] - step / 2), centers[centers.length - 1] + step / 2);
+    b.style.transform = `translateX(${x - centers[from]}px)`;
+    to = centers.filter((c, i) => i !== from && c < x).length;
+    icons.forEach((icon, i) => {
+      if (i === from) return;
+      const shift = from < to && i > from && i <= to ? -step : from > to && i >= to && i < from ? step : 0;
+      icon.style.transform = shift ? `translateX(${shift}px)` : "";
+    });
+  };
+  const up = () => {
+    window.removeEventListener("mousemove", move);
+    window.removeEventListener("mouseup", up);
+    window.removeEventListener("blur", up);
+    if (!started) return;
+    profileDragging = false;
+    // The pointerup is followed by a click: don't let it switch profiles.
+    b.addEventListener("click", (ev) => ev.stopImmediatePropagation(), { capture: true, once: true });
+    spaceIcons.classList.remove("reordering");
+    b.classList.remove("dragging");
+    icons.forEach((icon) => (icon.style.transform = ""));
+    if (to !== from) {
+      profiles.splice(to, 0, profiles.splice(from, 1)[0]);
+      save();
+    }
+    render();
+  };
+  window.addEventListener("mousemove", move);
+  window.addEventListener("mouseup", up);
+  window.addEventListener("blur", up); // window lost focus mid-drag: don't get stuck
+}
+
+// Many profiles: the icon row scrolls with the wheel or a sideways swipe
+// (instead of the swipe switching profiles).
+spaceIcons.addEventListener(
+  "wheel",
+  (e) => {
+    if (spaceIcons.scrollWidth <= spaceIcons.clientWidth) return;
+    e.preventDefault();
+    e.stopPropagation();
+    spaceIcons.scrollLeft += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+  },
+  { passive: false },
+);
+
+// Drag the sidebar's right edge to resize it (double-click resets).
+{
+  const sidebar = $("sidebar");
+  const KEY = "usun.sidebar.width";
+  const DEFAULT = 240;
+  const clamp = (w: number) => Math.min(420, Math.max(180, Math.round(w)));
+  const saved = Number(localStorage.getItem(KEY));
+  if (saved) sidebar.style.width = `${clamp(saved)}px`;
+  const handle = el("div", "sidebar-resize");
+  sidebar.appendChild(handle);
+  handle.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    const startX = e.clientX;
+    const startW = sidebar.getBoundingClientRect().width;
+    document.body.classList.add("resizing-sidebar");
+    const move = (ev: PointerEvent) => (sidebar.style.width = `${clamp(startW + ev.clientX - startX)}px`);
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener(
+      "pointerup",
+      () => {
+        handle.removeEventListener("pointermove", move);
+        document.body.classList.remove("resizing-sidebar");
+        localStorage.setItem(KEY, String(clamp(sidebar.getBoundingClientRect().width)));
+      },
+      { once: true },
+    );
+  });
+  handle.addEventListener("dblclick", () => {
+    sidebar.style.width = `${DEFAULT}px`;
+    localStorage.removeItem(KEY);
+  });
 }
 
 // Icons for well-known programs shown on a tab while they run.
@@ -1093,13 +1257,32 @@ function paneRow(s: TerminalSession, tag: "li" | "div") {
   row.classList.toggle("running", s.state === "running");
   const name = el("div", "name", s.title);
   const sub = el("div", "sub", prettyPath(s.cwd) || t("starting"));
-  const close = el("button", "close", "×");
-  close.title = t("closeTab");
-  close.addEventListener("mousedown", (e) => e.stopPropagation());
-  close.addEventListener("click", (e) => {
-    e.stopPropagation();
-    closeTab(s);
-  });
+  const iconButton = (cls: string, icon: string, title: string, onClick: (b: HTMLElement) => void) => {
+    const b = el("button", cls);
+    b.innerHTML = icon;
+    b.title = title;
+    b.addEventListener("mousedown", (e) => e.stopPropagation());
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      onClick(b);
+    });
+    return b;
+  };
+  // Warp-style: a small ⋮ / ✕ pill on the tab's top-right corner, shown on hover.
+  const close =
+    tag === "li"
+      ? el("div", "tab-actions")
+      : iconButton("close", ICON_CLOSE, t("closeTab"), () => closeTab(s));
+  if (tag === "li")
+    close.append(
+      iconButton("more", ICON_MORE, t("tabMore"), (b) =>
+        showTabMenu(b, [
+          { label: t("renameTab"), run: () => startRename(s, name) },
+          { label: t("closeTab"), run: () => closeTab(s) },
+        ]),
+      ),
+      iconButton("close", ICON_CLOSE, t("closeTab"), () => closeTab(s)),
+    );
   row.addEventListener("mousedown", (e) => {
     if (e.button === 1) {
       e.preventDefault();
@@ -1109,8 +1292,64 @@ function paneRow(s: TerminalSession, tag: "li" | "div") {
     }
   });
   row.addEventListener("dblclick", () => startRename(s, name));
+  row.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    showTabMenu(row, [
+      { label: t("renameTab"), run: () => startRename(s, name) },
+      { label: t("closeTab"), run: () => closeTab(s) },
+    ], { x: e.clientX, y: e.clientY });
+  });
   row.append(programBadge(s), name, sub, close);
   return row;
+}
+
+/** The ⋮ menu of a sidebar tab. */
+let tabMenu: HTMLElement | null = null;
+type MenuItem = {
+  label: string;
+  run: () => void;
+  /** Red, and takes a second click showing this text (for things that can't be undone). */
+  confirm?: string;
+  disabled?: boolean;
+};
+function showTabMenu(anchor: HTMLElement, items: MenuItem[], at?: { x: number; y: number }) {
+  tabMenu?.remove();
+  const menu = (tabMenu = el("div", "tab-menu"));
+  for (const it of items) {
+    const b = el("button", it.confirm ? "danger" : "", it.label) as HTMLButtonElement;
+    b.disabled = !!it.disabled;
+    let armed = false;
+    b.addEventListener("click", () => {
+      if (it.confirm && !armed) {
+        armed = true;
+        b.textContent = it.confirm;
+        b.classList.add("armed");
+        return;
+      }
+      menu.remove();
+      it.run();
+    });
+    menu.append(b);
+  }
+  document.body.append(menu);
+  // Below the anchor (or the click), or above it when there's no room (the profile bar).
+  const r = at ? new DOMRect(at.x, at.y, 0, 0) : anchor.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8))}px`;
+  const below = r.bottom + 4;
+  menu.style.top = `${below + menu.offsetHeight > window.innerHeight - 8 ? r.top - menu.offsetHeight - 4 : below}px`;
+  anchor.closest(".tab")?.classList.add("menu-open");
+  const away = (e: MouseEvent) => {
+    if (menu.contains(e.target as Node)) return;
+    menu.remove();
+  };
+  const obs = new MutationObserver(() => {
+    if (menu.isConnected) return;
+    anchor.closest(".tab")?.classList.remove("menu-open");
+    document.removeEventListener("mousedown", away, true);
+    obs.disconnect();
+  });
+  obs.observe(document.body, { childList: true });
+  document.addEventListener("mousedown", away, true);
 }
 
 function renderTabs() {
@@ -1199,6 +1438,8 @@ function renderPaneFooters() {
   const g = active ? groupOf.get(active) : undefined;
   if (!g) return;
   for (const s of g.panes) {
+    // While a program runs it gets the whole pane; the command line comes back when it exits.
+    s.footer.hidden = s.state === "running";
     if (s === active) {
       if (inputPanel.parentElement !== s.footer) {
         s.footer.replaceChildren(inputPanel);
@@ -1577,6 +1818,7 @@ terminals.addEventListener("mouseup", () => {
 
 $("new-tab").addEventListener("click", () => current && newTab());
 $("empty-new").addEventListener("click", () => current && newTab());
+$("new-profile").innerHTML = ICON_PLUS;
 $("new-profile").addEventListener("click", addProfile);
 $("space-edit").addEventListener("click", () => current && openEditor(current));
 
@@ -1593,8 +1835,8 @@ $("space-edit").addEventListener("click", () => current && openEditor(current));
   const THRESHOLD = 70;
   const follow = (x: number) => {
     const w = tabsViewport.clientWidth || 240;
-    // rubber band: resists more the further it goes (and a lot with one profile)
-    const max = profiles.length > 1 ? w * 0.45 : 28;
+    // rubber band: resists more the further it goes, and a lot at the first/last profile
+    const max = canCycle(x < 0 ? 1 : -1) ? w * 0.45 : 28;
     x = Math.sign(x) * max * (1 - Math.exp(-Math.abs(x) / max));
     swipeOffset = x;
     tabList.style.transition = "none";
@@ -1603,7 +1845,7 @@ $("space-edit").addEventListener("click", () => current && openEditor(current));
   };
   const snapBack = () => {
     swipeOffset = 0;
-    tabList.style.transition = "transform .22s cubic-bezier(.2,.8,.2,1), opacity .22s";
+    tabList.style.transition = "transform .32s cubic-bezier(.22,1,.36,1), opacity .32s";
     tabList.style.transform = "";
     tabList.style.opacity = "";
   };
@@ -1632,7 +1874,7 @@ $("space-edit").addEventListener("click", () => current && openEditor(current));
       lastAbs = abs;
       acc += e.deltaX;
       follow(-acc * 0.55);
-      if (Math.abs(acc) > THRESHOLD && profiles.length > 1) {
+      if (Math.abs(acc) > THRESHOLD && canCycle(acc > 0 ? 1 : -1)) {
         locked = true;
         const dir = acc > 0 ? 1 : -1;
         acc = 0;
@@ -1661,6 +1903,7 @@ document.addEventListener("visibilitychange", saveNow);
 const langToggle = $("lang-toggle");
 function refreshLang() {
   applyStatic();
+  mdPanel.applyLang();
   langToggle.textContent = getLang() === "mn" ? "МН" : "EN";
   render();
 }

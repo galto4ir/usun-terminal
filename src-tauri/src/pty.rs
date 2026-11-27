@@ -101,6 +101,17 @@ pub fn pty_spawn(
     if let Ok(z) = std::env::var("ZDOTDIR") {
         cmd.env("USUN_ORIG_ZDOTDIR", z);
     }
+    // Session markers a parent Claude Code sets (when Usun itself was started from it).
+    // Passed on, they make `claude` in our shells think it's a sub-session of that one.
+    for k in [
+        "CLAUDECODE", "CLAUDE_PID", "CLAUDE_EFFORT",
+        "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_EXECPATH", "CLAUDE_CODE_VERSION",
+        "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_SESSION_ATTENDED", "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_CHILD_NOTES_DIR", "CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SSE_PORT",
+    ] {
+        cmd.env_remove(k);
+    }
     // Profile variables (ZDOTDIR stays ours so the integration still loads).
     for (k, v) in env.unwrap_or_default() {
         if !k.is_empty() && k != "ZDOTDIR" {

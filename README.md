@@ -197,6 +197,13 @@ cat /tmp/usun-stress.json
 
 For each step the report gives its duration and `maxFrameGapMs`, the longest the UI froze. Under 50 ms feels smooth. The `checks` section compares the number of running shells with the expected number.
 
+A scrolling test runs `scripts/fake-redraw.js`, which prints the way Claude Code does: synchronized frames, an input box redrawn in place, and full clear-and-reprint redraws. It checks that the output doesn't jump down while the box redraws, that a scrolled-up view stays on the same lines through redraws, and that the mouse wheel scrolls.
+
+```bash
+USUN_STRESS="scroll:$PWD/scripts/fake-redraw.js" USUN_STRESS_OUT=/tmp/usun-scroll.json \
+  "src-tauri/target/release/bundle/macos/Usun Terminal.app/Contents/MacOS/usun-terminal"
+```
+
 ---
 
 ## App icon
@@ -223,6 +230,8 @@ sips -z 512 512 icon-src/icon-1024.png --out public/app-icon.png               #
 - [x] Split panes inside a tab
 - [x] Drag tabs between profiles
 - [x] Multiple windows
+- [x] Clickable links and file paths, with a Markdown reading panel
+- [x] Reorder profiles by dragging, resizable sidebar
 - [ ] Quick switcher (<kbd>⌘</kbd><kbd>P</kbd>) for profiles and tabs
 - [ ] Themes and font settings
 - [ ] Command descriptions in Mongolian
