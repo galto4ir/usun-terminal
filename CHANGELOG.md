@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-08
+
+### Changed
+- A designed install window. Opening the `.dmg` now shows a dark starry window with a glowing planet horizon that matches the app icon, the title **Drag to Applications to install**, a dotted arrow from Usun Terminal to Applications, and the line *no accounts · no telemetry · just your shell*. The window is sized to fit (660 × 400 below the title bar) instead of opening large and empty, Usun Terminal sits on the left and Applications on the right, and the image is sharp on Retina screens. Finder always draws the icon names in black on a custom background, so each name sits on a light label to stay readable. The design's source is in `icon-src/dmg/` (edit `background.html`, then run `render.sh`).
+
 ## [0.2.0] - 2026-12-08
 
 ### Added
@@ -150,6 +155,7 @@ These numbers are from the built-in stress test on a release build.
 - fish is not supported yet.
 - Command descriptions in completions are only in English.
 
-[Unreleased]: https://github.com/galto4ir/usun-terminal/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/galto4ir/usun-terminal/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/galto4ir/usun-terminal/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/galto4ir/usun-terminal/releases/tag/v0.2.0
 [0.1.0]: #010---2026-11-24

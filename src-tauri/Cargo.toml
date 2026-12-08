@@ -1,6 +1,6 @@
 [package]
 name = "usun-terminal"
-version = "0.2.0"
+version = "0.2.1"
 description = "Usun Terminal"
 authors = ["GaltOchir Davaa"]
 homepage = "https://galto4ir.dev/projects/usun-terminal"

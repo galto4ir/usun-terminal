@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- Background of the window shown when the .dmg is opened (660 x 400 points).
+     Icons are placed by Finder: Usun Terminal at (170, 200), Applications at (490, 200),
+     Finder always draws their names in black on a custom background, so the light .chip
+     shapes sit under the names to keep them readable. The window is 432 tall: 400 + title bar.
+     set in src-tauri/tauri.conf.json under bundle.macOS.dmg. Run ./render.sh after editing. -->
+<html><head><meta charset="utf-8"><style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:660px;height:400px;overflow:hidden;background:#04050d}
+body{position:relative;font-family:-apple-system,"SF Pro Display",system-ui,sans-serif;color:#e8eaff}
+.sky{position:absolute;inset:0;background:
+  radial-gradient(120% 90% at 50% 115%, #2a1a7a 0%, #10123a 38%, #05061a 62%, #03040b 100%);}
+.nebula{position:absolute;inset:0;background:
+  radial-gradient(40% 35% at 18% 30%, rgba(80,60,220,.22), transparent 70%),
+  radial-gradient(35% 30% at 85% 22%, rgba(20,120,230,.18), transparent 70%);}
+canvas{position:absolute;inset:0}
+.planet{position:absolute;left:-15%;right:-15%;top:318px;height:600px;border-radius:50%;
+  background:radial-gradient(60% 50% at 50% 0%, #1b1550 0%, #0a0b24 45%, #04050d 80%);
+  box-shadow:0 -2px 0 0 rgba(140,170,255,.55), 0 -10px 40px 4px rgba(110,80,255,.45), 0 -30px 120px 20px rgba(40,110,255,.25);}
+.rim{position:absolute;left:-15%;right:-15%;top:318px;height:600px;border-radius:50%;
+  background:linear-gradient(90deg,transparent 10%,rgba(160,190,255,.9) 50%,transparent 90%);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 1.5px),#000 calc(100% - 1px));}
+.glow{position:absolute;width:190px;height:190px;border-radius:50%;top:105px;filter:blur(6px);
+  background:radial-gradient(circle, rgba(120,90,255,.30), rgba(40,120,255,.10) 45%, transparent 70%);}
+.g1{left:75px}.g2{left:395px;background:radial-gradient(circle, rgba(80,160,255,.18), transparent 65%)}
+.ring{position:absolute;top:122px;width:156px;height:156px;border-radius:36px;
+  border:1px dashed rgba(150,170,255,.28)}
+.r2{left:412px}
+.arrow{position:absolute;left:262px;top:186px;width:136px;height:28px}
+.title{position:absolute;top:30px;width:100%;text-align:center;font-size:19px;font-weight:600;letter-spacing:.2px;
+  background:linear-gradient(90deg,#c9d4ff,#ffffff 50%,#c7b8ff);-webkit-background-clip:text;color:transparent}
+.sub{position:absolute;top:58px;width:100%;text-align:center;font:12px "SF Mono",ui-monospace,Menlo,monospace;color:rgba(170,180,230,.62)}
+.sub b{color:#7fb2ff;font-weight:500}.caret{display:inline-block;width:7px;height:13px;background:#8f7bff;vertical-align:-2px;margin-left:3px;opacity:.85}
+.chip{position:absolute;top:275px;height:20px;border-radius:10px;
+  background:linear-gradient(180deg,rgba(246,247,255,.96),rgba(222,226,255,.92));
+  box-shadow:0 0 0 1px rgba(255,255,255,.35),0 0 18px 2px rgba(130,110,255,.45),0 4px 12px rgba(0,0,0,.35)}
+.c1{left:110px;width:120px}.c2{left:436px;width:108px}
+.foot{position:absolute;bottom:16px;width:100%;text-align:center;font:10.5px "SF Mono",ui-monospace,monospace;letter-spacing:1.5px;color:rgba(190,200,255,.42);text-transform:lowercase}
+</style></head><body>
+<div class="sky"></div><div class="nebula"></div><canvas id="c" width="1320" height="800"></canvas>
+<div class="planet"></div><div class="rim"></div>
+<div class="glow g1"></div><div class="glow g2"></div>
+<div class="ring r2"></div>
+<div class="title">Drag to Applications to install</div>
+<div class="sub"><b>$</b> mv "Usun Terminal.app" /Applications<span class="caret"></span></div>
+<svg class="arrow" viewBox="0 0 136 28"><defs><linearGradient id="a" gradientUnits="userSpaceOnUse" x1="6" y1="14" x2="124" y2="14"><stop offset="0" stop-color="#6a5cff" stop-opacity=".25"/><stop offset=".6" stop-color="#8c7dff"/><stop offset="1" stop-color="#5fb0ff"/></linearGradient>
+<filter id="f"><feGaussianBlur stdDeviation="2.2"/></filter></defs>
+<g filter="url(#f)" opacity=".9"><path d="M6 14H116" stroke="url(#a)" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 8"/><path d="M110 4l14 10-14 10" fill="none" stroke="#5fb0ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<path d="M6 14H116" stroke="url(#a)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="1 8"/><path d="M110 4l14 10-14 10" fill="none" stroke="#9fd0ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="chip c1"></div><div class="chip c2"></div>
+<div class="foot">no accounts · no telemetry · just your shell</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+for(let i=0;i<260;i++){const px=r()*1320,py=r()*640,z=r();const a=.15+z*.7*(1-py/800);x.fillStyle=`rgba(${200+r()*55|0},${205+r()*50|0},255,${a})`;x.beginPath();x.arc(px,py,z<.93?.8+z*.7:1.6+z,0,7);x.fill();
+ if(z>.985){x.strokeStyle=`rgba(190,210,255,${a*.5})`;x.lineWidth=1;x.beginPath();x.moveTo(px-7,py);x.lineTo(px+7,py);x.moveTo(px,py-7);x.lineTo(px,py+7);x.stroke()}}
+</script></body></html>
