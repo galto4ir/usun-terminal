@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-08
+
 ### Added
 - Download Usun Terminal as a `.dmg` from GitHub Releases. Pushing a version tag such as `v0.2.0` builds one universal `.dmg` for Apple Silicon and Intel Macs, with a SHA-256 checksum, and creates a draft release whose notes come from this changelog. The app is ad-hoc signed and not notarized yet, so macOS asks you to click **Open Anyway** the first time. The README explains how to download, install and make a release.
 - Usun Terminal is ready to be an open-source project on GitHub. There's a contributing guide (`CONTRIBUTING.md`) with the setup, checks and house rules, plus a Code of Conduct, a security policy (`SECURITY.md`) with private reporting, issue forms for bugs and ideas, a pull request checklist, and Dependabot updates for npm, Cargo and GitHub Actions. Every push and pull request is built on macOS by CI (TypeScript, Vite, `cargo check` and `clippy`). The README gained a Contributing section, CI and license badges and `git clone` steps. The project website is now https://galto4ir.dev/projects/usun-terminal: it is the homepage in `package.json`, `Cargo.toml` and the app's bundle info, linked from the README, and the link in the About window.
@@ -148,5 +150,6 @@ These numbers are from the built-in stress test on a release build.
 - fish is not supported yet.
 - Command descriptions in completions are only in English.
 
-[Unreleased]: #unreleased
+[Unreleased]: https://github.com/galto4ir/usun-terminal/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/galto4ir/usun-terminal/releases/tag/v0.2.0
 [0.1.0]: #010---2026-11-24
