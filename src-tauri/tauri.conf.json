@@ -40,6 +40,9 @@
     "copyright": "© 2026 GaltOchir Davaa",
     "homepage": "https://galto4ir.dev/projects/usun-terminal",
     "category": "DeveloperTool",
-    "license": "MIT"
+    "license": "MIT",
+    "macOS": {
+      "signingIdentity": "-"
+    }
   }
 }

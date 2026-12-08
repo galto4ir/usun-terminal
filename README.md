@@ -119,7 +119,15 @@ Switch the interface language with the **EN / МН** button in the top-right cor
 
 ---
 
-## Getting started
+## Download
+
+Get the latest **Usun-Terminal-…-universal.dmg** from [Releases](https://github.com/galto4ir/usun-terminal/releases/latest). It runs on Apple Silicon and Intel Macs.
+
+Open the `.dmg` and drag **Usun Terminal** into **Applications**. The app isn't notarized by Apple yet, so the first time macOS won't open it: go to **System Settings → Privacy & Security** and click **Open Anyway**. You only need to do this once.
+
+---
+
+## Building from source
 
 ```bash
 git clone https://github.com/galto4ir/usun-terminal.git
@@ -194,6 +202,21 @@ kubectl: {
   subArgs: { apply: "files" },
 },
 ```
+
+---
+
+## Making a release
+
+1. Change `version` in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `package.json` (for example to `0.2.0`).
+2. In `CHANGELOG.md`, rename `[Unreleased]` to `[0.2.0] - <date>` and start a new empty `[Unreleased]` above it.
+3. Commit, then tag and push:
+   ```bash
+   git tag v0.2.0
+   git push origin main v0.2.0
+   ```
+4. The **Release** workflow builds a universal `.dmg` and creates a **draft** release with that version's changelog as its notes. Check it on GitHub, then press **Publish release**.
+
+To test a build without releasing, open **Actions → Release → Run workflow**. The `.dmg` appears under the run's **Artifacts**.
 
 ---
 
