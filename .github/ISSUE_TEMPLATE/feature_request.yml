@@ -1,0 +1,24 @@
+name: Feature idea
+description: Suggest something new for Usun Terminal
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the problem or the moment where Usun gets in your way.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: How you imagine it working. Screenshots from other apps are welcome.
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: House rules
+      description: Usun has no accounts, no telemetry, no automatic AI and no automatic connections (see the README).
+      options:
+        - label: This idea works without any of those.
+          required: true

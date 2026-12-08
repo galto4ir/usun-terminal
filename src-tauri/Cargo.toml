@@ -3,7 +3,8 @@ name = "usun-terminal"
 version = "0.1.0"
 description = "Usun Terminal"
 authors = ["GaltOchir Davaa"]
-homepage = "https://galto4ir.dev"
+homepage = "https://galto4ir.dev/projects/usun-terminal"
+repository = "https://github.com/galto4ir/usun-terminal"
 license = "MIT"
 edition = "2021"
 

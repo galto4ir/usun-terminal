@@ -10,6 +10,11 @@ Profiles you swipe between. Commands grouped into blocks. Suggestions before you
 
 `macOS` · `Tauri 2` · `Rust` · `xterm.js` · `English / Монгол`
 
+[![CI](https://github.com/galto4ir/usun-terminal/actions/workflows/ci.yml/badge.svg)](https://github.com/galto4ir/usun-terminal/actions/workflows/ci.yml)
+[Website](https://galto4ir.dev/projects/usun-terminal)
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-f5a524.svg)](LICENSE)
+
 </div>
 
 ---
@@ -115,6 +120,11 @@ Switch the interface language with the **EN / МН** button in the top-right cor
 ---
 
 ## Getting started
+
+```bash
+git clone https://github.com/galto4ir/usun-terminal.git
+cd usun-terminal
+```
 
 **Requirements:** macOS, [Node.js](https://nodejs.org) 20+, [Rust](https://rustup.rs) and the Xcode Command Line Tools.
 
@@ -246,6 +256,18 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ---
 
+## Contributing
+
+Usun is open source, and help is welcome: bug reports, ideas, completions for more commands, Mongolian translations and code.
+
+- Found a bug or have an idea? [Open an issue](https://github.com/galto4ir/usun-terminal/issues/new/choose).
+- Want to send a fix? Read [CONTRIBUTING.md](CONTRIBUTING.md) first. It explains the setup, the checks and the house rules every change has to keep.
+- Found a security problem? Please report it privately, as described in [SECURITY.md](SECURITY.md).
+
+Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+---
+
 ## License
 
 The code is open source under the [MIT License](LICENSE). Use it, learn from it and build on it.
@@ -264,7 +286,7 @@ Usun Terminal is the first app in the **Usun** family. **Usun Browser** is next,
 
 *Named after my daughter, Usun. Built with care, like everything that carries her name.*
 
-**Usun Terminal** · Made by GaltOchir Davaa · [galto4ir.dev](https://galto4ir.dev)
+**Usun Terminal** · Made by GaltOchir Davaa · [Website](https://galto4ir.dev/projects/usun-terminal)
 
 Built with [Tauri](https://tauri.app) and [xterm.js](https://xtermjs.org).
 

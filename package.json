@@ -21,5 +21,11 @@
     "vite": "^6.0.0"
   },
   "license": "MIT",
-  "author": "GaltOchir Davaa"
+  "author": "GaltOchir Davaa",
+  "homepage": "https://galto4ir.dev/projects/usun-terminal",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/galto4ir/usun-terminal.git"
+  },
+  "bugs": "https://github.com/galto4ir/usun-terminal/issues"
 }
