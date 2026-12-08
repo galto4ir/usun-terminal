@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - Raw HTML in a Markdown file is shown as text and never runs. Only `https://` images load.
 
 ### Fixed
+- The project builds with TypeScript 6+ and Vite 8 as well as the current versions. TypeScript now finds types for the app's CSS imports (`src/vite-env.d.ts`), and `vite.config.ts` no longer uses `__dirname`. Dependabot now groups only minor and patch updates, so each major upgrade comes as its own pull request and can't block the small ones.
 - The folder name above a command no longer prints over the command itself. Sometimes, for example after starting `claude`, the command ends up on the header line. The folder and time then move to the right end of that line.
 - The completion menu no longer has command-block headers (the folder and time line, like `~/project (0.01s)`) drawn on top of it. The terminal output area now keeps its layers to itself, so pop-ups above the typing box always cover it.
 - Shells no longer inherit Claude Code's session markers (`CLAUDECODE`, `CLAUDE_CODE_CHILD_SESSION`, …) when Usun was started from a Claude Code session. Before, `claude` in such a shell said "Transcript saving is off — inherited CLAUDE_CODE_CHILD_SESSION marker".

@@ -13,7 +13,7 @@ export default defineConfig({
     target: "safari15",
     outDir: "dist",
     rollupOptions: {
-      input: { main: resolve(__dirname, "index.html"), about: resolve(__dirname, "about.html") },
+      input: { main: resolve(import.meta.dirname, "index.html"), about: resolve(import.meta.dirname, "about.html") },
     },
   },
 });
