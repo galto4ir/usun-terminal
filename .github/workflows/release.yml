@@ -51,7 +51,18 @@ jobs:
         run: npm ci
 
       - name: Build app and .dmg
-        run: npm run tauri build -- --target universal-apple-darwin --bundles app,dmg
+        # On GitHub's Mac runners, hdiutil sometimes fails with "Resource busy" while
+        # the new disk image is briefly held by the system. Wait and retry; a retry
+        # reuses the compiled app, so it only repeats the packaging.
+        run: |
+          for attempt in 1 2 3; do
+            if npm run tauri build -- --target universal-apple-darwin --bundles app,dmg; then
+              exit 0
+            fi
+            echo "::warning::Build attempt $attempt failed, trying again in 20 seconds"
+            sleep 20
+          done
+          exit 1
 
       - name: Collect files
         id: files
