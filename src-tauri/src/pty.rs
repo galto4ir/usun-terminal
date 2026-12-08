@@ -13,6 +13,31 @@ struct Session {
     master: Box<dyn MasterPty + Send>,
     writer: Box<dyn Write + Send>,
     killer: Box<dyn ChildKiller + Send + Sync>,
+    /// The shell's pid; anything else in the pty's foreground is a running program.
+    shell_pid: Option<u32>,
+}
+
+/// Shells don't count as running programs (a nested `bash` sitting at its prompt).
+const SHELLS: [&str; 7] = ["zsh", "bash", "sh", "fish", "dash", "tcsh", "login"];
+
+impl Session {
+    /// Name of the program running in the foreground of this shell, if any.
+    fn busy(&self) -> Option<String> {
+        let pg = self.master.process_group_leader()?;
+        if pg <= 0 || Some(pg as u32) == self.shell_pid {
+            return None;
+        }
+        let out = std::process::Command::new("/bin/ps").args(["-o", "comm=", "-p", &pg.to_string()]).output().ok()?;
+        let comm = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if comm.is_empty() {
+            return None; // already gone
+        }
+        let name = comm.rsplit('/').next().unwrap_or(&comm).trim_start_matches('-').to_string();
+        if SHELLS.contains(&name.as_str()) {
+            return None;
+        }
+        Some(name)
+    }
 }
 
 #[derive(Default)]
@@ -22,6 +47,12 @@ pub struct PtyState {
 }
 
 impl PtyState {
+    /// Programs still running in any shell, as (window label, program name).
+    pub fn busy_all(&self) -> Vec<(String, String)> {
+        let sessions = self.sessions.lock().unwrap();
+        sessions.values().filter_map(|s| s.busy().map(|n| (s.window.clone(), n))).collect()
+    }
+
     /// Stop every shell that belongs to a window (called when the window closes).
     pub fn kill_window(&self, label: &str) {
         let mut sessions = self.sessions.lock().unwrap();
@@ -124,6 +155,7 @@ pub fn pty_spawn(
     let mut child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
     drop(pair.slave); // so reads hit EOF when the shell exits
     let killer = child.clone_killer();
+    let shell_pid = child.process_id();
     let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
     let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
 
@@ -132,7 +164,7 @@ pub fn pty_spawn(
         .sessions
         .lock()
         .unwrap()
-        .insert(id, Session { window: window.label().to_string(), master: pair.master, writer, killer });
+        .insert(id, Session { window: window.label().to_string(), master: pair.master, writer, killer, shell_pid });
 
     std::thread::spawn(move || {
         let mut buf = [0u8; 16384];
@@ -192,6 +224,13 @@ pub fn pty_kill(state: State<'_, PtyState>, id: u32) {
             drop(s);
         });
     }
+}
+
+/// The program running in the foreground of a shell (None when it's at a prompt).
+/// Used to ask before closing a tab or window that would stop it.
+#[tauri::command]
+pub fn pty_busy(state: State<'_, PtyState>, id: u32) -> Option<String> {
+    state.sessions.lock().unwrap().get(&id).and_then(|s| s.busy())
 }
 
 /// Number of live shell sessions (used by the stress test to detect leaks).

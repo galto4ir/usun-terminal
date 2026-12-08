@@ -10,10 +10,12 @@
   "permissions": [
     "core:default",
     "core:window:allow-close",
+    "core:window:allow-destroy",
     "core:window:allow-start-dragging",
     "core:window:allow-set-size",
     "core:window:allow-show",
     "core:window:allow-center",
-    "core:window:allow-set-focus"
+    "core:window:allow-set-focus",
+    "core:webview:allow-set-webview-zoom"
   ]
 }

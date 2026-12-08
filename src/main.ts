@@ -3,7 +3,8 @@ import "./styles.css";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { TerminalSession, type SessionState } from "./session";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { TerminalSession, FONT_DEFAULT, savedFontSize, storeFontSize, type SessionState } from "./session";
 import { complete, setAliases, setShellPath, type CompletionResult, type Kind, type Suggestion } from "./completion";
 import { history } from "./history";
 import { basename, el, getHome, prettyPath, setHome } from "./util";
@@ -12,6 +13,7 @@ import { runStress } from "./stress";
 import { MarkdownPanel, isMarkdown } from "./mdpanel";
 import type { LinkTarget } from "./links";
 import { ICON_CLOSE, ICON_MORE, ICON_PLUS } from "./icons";
+import { ask, isAsking } from "./ask";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const spaceTitle = $("space-title");
@@ -115,11 +117,27 @@ interface SavedProfile {
 const STORE_KEY = "usun.terminal.profiles.v1";
 const DELETED_KEY = "usun.terminal.deleted.v1";
 
-// Multiple windows: the first window ("main") owns saved tabs; extra windows
-// (⌘N) start fresh but share profile settings with every other window.
+// Multiple windows share the profiles (settings, kept in localStorage). Each
+// window has its own tabs, saved by the app per window ("slot") so every window
+// comes back with its tabs after quitting. ⌘N windows start with one fresh tab.
 const params = new URLSearchParams(location.search);
 const isMainWindow = !params.get("window");
 const openProfileId = params.get("profile");
+const SLOT_KEY = "usun.terminal.slot";
+
+/** One window's tabs, as saved in the app's windows.json. */
+interface SavedWindow {
+  /** When the window first opened (ms): windows reopen in this order. */
+  opened: number;
+  /** Profile shown in this window. */
+  current?: string;
+  profiles: Record<string, { tabs: (SavedGroup | SavedTab)[]; activeTab: number }>;
+}
+let slot = "";
+let opened = Date.now();
+/** Set once the user closes this window, so it stops saving its tabs. */
+let windowClosed = false;
+let lastWindowJson = "";
 const profiles: Profile[] = [];
 const owner = new Map<TerminalSession, Profile>();
 const groupOf = new Map<TerminalSession, Group>();
@@ -188,7 +206,31 @@ function deletedIds(): Set<string> {
   }
 }
 
-function loadProfiles() {
+/**
+ * Find this window's saved tabs. At launch the first window takes the first
+ * saved window and reopens the others. "legacy" = tabs saved by an older
+ * version inside the profiles themselves.
+ */
+async function loadWindow(): Promise<SavedWindow | "legacy" | null> {
+  slot = params.get("slot") || sessionStorage.getItem(SLOT_KEY) || newId();
+  let win: SavedWindow | null = null;
+  if (isMainWindow) {
+    const all = await invoke<Record<string, SavedWindow> | null>("windows_restore").catch(() => null);
+    if (all) {
+      const saved = Object.entries(all).sort(([, a], [, b]) => (a.opened ?? 0) - (b.opened ?? 0));
+      if (!saved.length) return "legacy";
+      [slot, win] = saved[0];
+      for (const [other] of saved.slice(1)) invoke("new_window", { profile: null, slot: other }).catch(() => {});
+    }
+  }
+  // A window reopened at launch, or any window reloaded.
+  if (!win) win = await invoke<SavedWindow | null>("windows_get", { slot }).catch(() => null);
+  sessionStorage.setItem(SLOT_KEY, slot);
+  if (win?.opened) opened = win.opened;
+  return win;
+}
+
+function loadProfiles(win: SavedWindow | "legacy" | null) {
   if (stressMode) {
     profiles.push(makeProfile({ name: "Stress test" }));
     return profiles[0];
@@ -198,10 +240,10 @@ function loadProfiles() {
     const gone = deletedIds();
     for (const sp of data.profiles) {
       if (gone.has(sp.id)) continue;
-      // Extra windows don't restore tabs: they start with one fresh tab.
-      profiles.push(makeProfile(isMainWindow ? sp : { ...sp, tabs: [], activeTab: 0 }));
+      const saved = win === "legacy" ? sp : win?.profiles?.[sp.id];
+      profiles.push(makeProfile({ ...sp, tabs: saved?.tabs ?? [], activeTab: saved?.activeTab ?? 0 }));
     }
-    const want = isMainWindow ? data.current : (openProfileId ?? data.current);
+    const want = openProfileId ?? (win === "legacy" ? data.current : win?.current ?? data.current);
     if (profiles.length) return profiles.find((p) => p.id === want) ?? profiles[0];
   }
   profiles.push(makeProfile({ name: t("defaultProfile") }));
@@ -270,41 +312,43 @@ function saveNow() {
   clearTimeout(saveTimer);
   if (stressMode) return;
   syncFromStore();
-  const stored = readStore();
-  const storedById = new Map((stored?.profiles ?? []).map((sp) => [sp.id, sp]));
   const gone = deletedIds();
+  const kept = profiles.filter((p) => !gone.has(p.id));
+  // Profile settings, shared by all windows. Tabs are saved per window below.
   const data: Store = {
-    // Only the first window decides which profile is open at launch.
-    current: isMainWindow ? current?.id : stored?.current,
-    profiles: profiles
-      .filter((p) => !gone.has(p.id))
-      .map((p): SavedProfile => {
-        if (!isMainWindow) {
-          // Extra windows only update settings; the saved tabs belong to the first window.
-          const sp = storedById.get(p.id);
-          return { ...definition(p), tabs: sp?.tabs ?? [], activeTab: sp?.activeTab ?? 0 };
-        }
-        return {
-          ...definition(p),
-          tabs: p.groups.length
-            ? [
-                ...p.groups.map((g) => ({
-                  panes: g.panes.map((s) => ({ cwd: s.cwd, title: s.customTitle })),
-                  dir: g.dir,
-                  grid: g.grid,
-                  sizes: g.sizes,
-                  focus: Math.max(0, g.panes.indexOf(g.focus)),
-                })),
-                ...p.pending,
-              ]
-            : p.pending,
-          activeTab: p.groups.length
-            ? Math.max(0, p.groups.findIndex((g) => !!p.active && g.panes.includes(p.active)))
-            : p.pendingActive,
-        };
-      }),
+    current: current?.id,
+    profiles: kept.map((p): SavedProfile => ({ ...definition(p), tabs: [], activeTab: 0 })),
   };
-  localStorage.setItem(STORE_KEY, JSON.stringify(data));
+  const json = JSON.stringify(data);
+  if (json !== localStorage.getItem(STORE_KEY)) localStorage.setItem(STORE_KEY, json);
+  if (windowClosed || !slot) return;
+  const win: SavedWindow = { opened, current: current?.id, profiles: {} };
+  for (const p of kept) {
+    const saved = savedTabs(p);
+    if (saved.tabs.length) win.profiles[p.id] = saved;
+  }
+  const winJson = JSON.stringify(win);
+  if (winJson === lastWindowJson) return;
+  lastWindowJson = winJson;
+  invoke("windows_save", { slot, data: win }).catch(() => {});
+}
+
+/** A profile's tabs in this window, as saved (tabs not started yet included). */
+function savedTabs(p: Profile): SavedWindow["profiles"][string] {
+  if (!p.groups.length) return { tabs: p.pending, activeTab: p.pendingActive };
+  return {
+    tabs: [
+      ...p.groups.map((g) => ({
+        panes: g.panes.map((s) => ({ cwd: s.cwd, title: s.customTitle })),
+        dir: g.dir,
+        grid: g.grid,
+        sizes: g.sizes,
+        focus: Math.max(0, g.panes.indexOf(g.focus)),
+      })),
+      ...p.pending,
+    ],
+    activeTab: Math.max(0, p.groups.findIndex((g) => !!p.active && g.panes.includes(p.active))),
+  };
 }
 
 function expandHome(dir: string) {
@@ -636,6 +680,24 @@ function closeTab(s: TerminalSession) {
   if (!p || !groupOf.has(s)) return;
   reconcile(p, removeSession(s));
   save();
+}
+
+/** Programs still running in these shells (empty when they're all at a prompt). */
+async function runningIn(list: TerminalSession[]): Promise<string[]> {
+  if (stressMode) return [];
+  const names = await Promise.all(list.map((s) => s.busy()));
+  return names.filter((n): n is string => !!n);
+}
+
+/** Ask first when closing would stop a running program; resolves true to go ahead. */
+async function okToClose(list: TerminalSession[], title: string, confirm: string) {
+  const running = await runningIn(list);
+  return running.length === 0 || ask({ title, running, confirm });
+}
+
+/** Close a pane from the UI (⌘W, ✕, menu): asks first if a program is running in it. */
+function requestCloseTab(s: TerminalSession) {
+  okToClose([s], t("askCloseTab"), t("askClose")).then((ok) => ok && closeTab(s));
 }
 
 /** Close every pane of a split tab with a single update. */
@@ -1096,7 +1158,8 @@ function renderSpaces() {
             label: t("deleteProfile"),
             confirm: t("deleteProfileConfirm", { n: tabs }),
             disabled: profiles.length < 2,
-            run: () => deleteProfile(p),
+            run: () =>
+              okToClose(sessionsOf(p), t("askDeleteProfile"), t("askDelete")).then((ok) => ok && deleteProfile(p)),
           },
         ]);
       });
@@ -1272,21 +1335,21 @@ function paneRow(s: TerminalSession, tag: "li" | "div") {
   const close =
     tag === "li"
       ? el("div", "tab-actions")
-      : iconButton("close", ICON_CLOSE, t("closeTab"), () => closeTab(s));
+      : iconButton("close", ICON_CLOSE, t("closeTab"), () => requestCloseTab(s));
   if (tag === "li")
     close.append(
       iconButton("more", ICON_MORE, t("tabMore"), (b) =>
         showTabMenu(b, [
           { label: t("renameTab"), run: () => startRename(s, name) },
-          { label: t("closeTab"), run: () => closeTab(s) },
+          { label: t("closeTab"), run: () => requestCloseTab(s) },
         ]),
       ),
-      iconButton("close", ICON_CLOSE, t("closeTab"), () => closeTab(s)),
+      iconButton("close", ICON_CLOSE, t("closeTab"), () => requestCloseTab(s)),
     );
   row.addEventListener("mousedown", (e) => {
     if (e.button === 1) {
       e.preventDefault();
-      closeTab(s);
+      requestCloseTab(s);
     } else if (e.button === 0 && !renaming) {
       startDrag(e, s, row);
     }
@@ -1296,7 +1359,7 @@ function paneRow(s: TerminalSession, tag: "li" | "div") {
     e.preventDefault();
     showTabMenu(row, [
       { label: t("renameTab"), run: () => startRename(s, name) },
-      { label: t("closeTab"), run: () => closeTab(s) },
+      { label: t("closeTab"), run: () => requestCloseTab(s) },
     ], { x: e.clientX, y: e.clientY });
   });
   row.append(programBadge(s), name, sub, close);
@@ -1749,10 +1812,21 @@ input.addEventListener("keydown", (e) => {
 input.addEventListener("click", () => updateGhost());
 input.addEventListener("blur", () => setTimeout(() => document.activeElement !== input && closeMenu(), 100));
 
+// Zoom: ⌘+ / ⌘− step the whole window (sidebar, tabs, typing box, terminal) like
+// Warp or a browser, ⌘0 resets. Applies to every window and is remembered.
+function applyFontSize(n: number) {
+  getCurrentWebview().setZoom(n / FONT_DEFAULT).catch(() => {});
+}
+applyFontSize(savedFontSize());
+function zoom(dir: 1 | -1 | 0) {
+  applyFontSize(storeFontSize(dir === 0 ? FONT_DEFAULT : savedFontSize() + dir));
+}
+
 // App-wide shortcuts. Capture phase so they work while the terminal has focus.
 window.addEventListener(
   "keydown",
   (e) => {
+    if (isAsking()) return; // the dialog handles its own keys
     if (!modal.hidden) {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -1764,6 +1838,20 @@ window.addEventListener(
       e.preventDefault();
       cycleTab(e.shiftKey ? -1 : 1);
       return;
+    }
+    // Ctrl+ / Ctrl− / Ctrl+0 zoom too, like Warp and other terminals.
+    if (e.ctrlKey && !e.metaKey && !e.altKey) {
+      const dir =
+        e.code === "Equal" || e.code === "NumpadAdd" ? 1
+        : e.code === "Minus" || e.code === "NumpadSubtract" ? -1
+        : e.code === "Digit0" || e.code === "Numpad0" ? 0
+        : null;
+      if (dir !== null) {
+        e.preventDefault();
+        e.stopPropagation();
+        zoom(dir);
+        return;
+      }
     }
     if (!e.metaKey || !current) return;
     let handled = true;
@@ -1780,7 +1868,7 @@ window.addEventListener(
     else if (e.code === "KeyN" && e.shiftKey) addProfile();
     else if (e.code === "KeyW" && !e.shiftKey) {
       // Close the focused tab/pane; with no tabs left, close the window.
-      if (active) closeTab(active);
+      if (active) requestCloseTab(active);
       else getCurrentWindow().close();
     } else if (e.code === "KeyW" && e.shiftKey) getCurrentWindow().close();
     else if (e.code === "Comma") openEditor(current);
@@ -1792,6 +1880,9 @@ window.addEventListener(
     else if (e.code === "BracketRight") e.shiftKey ? cycleTab(1) : cyclePane(1);
     else if (e.code === "KeyD") splitNew(e.shiftKey ? "column" : "row");
     else if (e.code === "KeyK") active?.clear();
+    else if (e.code === "Equal" || e.code === "NumpadAdd") zoom(1);
+    else if (e.code === "Minus" || e.code === "NumpadSubtract") zoom(-1);
+    else if ((e.code === "Digit0" || e.code === "Numpad0") && !e.shiftKey) zoom(0);
     else handled = false;
     if (handled) {
       e.preventDefault();
@@ -1888,12 +1979,31 @@ window.addEventListener("beforeunload", saveNow);
 
 // ⌘N / File → New Window: the menu asks the focused window, which opens a new
 // window on its current profile.
+// Closing the window (red button, ⇧⌘W) or quitting (⌘Q) asks first while programs run.
+// A window the user closes forgets its tabs, unless it's the last one open:
+// then they come back at next launch. Quitting (⌘Q) keeps every window's tabs.
+getCurrentWindow().onCloseRequested(async (e) => {
+  if (!(await okToClose(profiles.flatMap(sessionsOf), t("askCloseWindow"), t("askClose")))) {
+    e.preventDefault();
+    return;
+  }
+  saveNow();
+  windowClosed = true;
+  if (!stressMode && slot) await invoke("windows_close", { slot }).catch(() => {});
+});
+// ⌘Q: the app asks every window to save its tabs before it quits.
+getCurrentWebviewWindow().listen("save-now", () => saveNow());
+getCurrentWebviewWindow().listen<string[]>("confirm-quit", async (e) => {
+  if (await ask({ title: t("askQuit"), running: e.payload, confirm: t("askQuitButton") })) invoke("exit_app");
+});
+
 getCurrentWebviewWindow().listen("request-new-window", () => {
   invoke("new_window", { profile: current?.id ?? null }).catch(() => {});
 });
 // Another window changed profiles: pick it up.
 window.addEventListener("storage", (e) => {
   if (e.key === STORE_KEY || e.key === DELETED_KEY) syncFromStore();
+  else if (e.key === "usun.fontSize") applyFontSize(savedFontSize());
 });
 window.addEventListener("focus", () => syncFromStore());
 document.addEventListener("visibilitychange", saveNow);
@@ -1919,9 +2029,9 @@ invoke<string>("home_dir")
   .then(setHome)
   .then(() => invoke<boolean>("stress_enabled"))
   .catch(() => false)
-  .then((stress) => {
+  .then(async (stress) => {
     stressMode = !!stress;
-    switchProfile(loadProfiles());
+    switchProfile(loadProfiles(stressMode ? null : await loadWindow()));
     // Only the first window runs the test; windows it opens just behave normally.
     if (stressMode && isMainWindow) {
       runStress({

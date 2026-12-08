@@ -27,18 +27,20 @@ It's a native Mac app: fast to start, about 12 MB, and it runs your own `zsh` or
 
 ## Principles
 
-Usun started because the tools I loved began changing direction. Browsers and terminals I used every day started asking for accounts, connecting AI to my email and other services by default, and steering me toward paid AI plans. Giving permission once isn't the same as being comfortable with that.
+Honestly? I built Usun for me. I had a perfectly happy life with my browser and my terminal until they both started asking me to log in, offering to "help" by reading my email, and gently suggesting I upgrade to Pro Max Ultra AI. I said yes to one permission once. That was not a marriage proposal.
 
-So every Usun app follows the same rules:
+To be clear, I'm not against AI. I'm against AI that lets itself in.
 
-- **No accounts.** Nothing to sign up for or log into. Install it and it works.
-- **No telemetry.** The app doesn't report what you do, what you run or how you use it.
-- **Your data stays on your Mac.** Profiles, tabs, history and settings are stored locally.
-- **No AI unless you turn it on.** No assistant reads your commands, files or accounts by default. If AI is ever added, it will be opt-in and use your own API key.
-- **No automatic connections.** The app never links itself to your email, calendar or other services. If you want a connection, you add it yourself, one service at a time, and you can remove it.
-- **No upsells.** No paid plans or premium tiers nagging you inside the app.
+So I packed my dotfiles and left. These are the house rules now:
 
-**Usun apps work for you, not the other way around.**
+- **No accounts.** You don't need to log in to type `ls`. Nobody does. Install it and it works.
+- **No telemetry.** The app has no idea what you run. It doesn't want to know. What happens in `~/` stays in `~/`.
+- **Your data stays on your Mac.** Profiles, tabs, history and settings live in a folder on your disk, not in someone's "cloud", which is just someone else's computer having a nice day.
+- **No AI. For now.** There are zero AI features in Usun today. Nothing is reading your commands, your files or your 2 a.m. `git push --force`. I might change my mind one day (people do). If I do, the AI stays off until you switch it on, uses your own API key, and only sees what you hand it. It knocks, it wipes its feet, and it leaves when you ask.
+- **No automatic connections.** Usun will never introduce itself to your email or calendar. If you want a connection, you add it yourself, one service at a time, and you can break up with it whenever you like.
+- **No upsells.** No "✨ Unlock Premium" buttons. There is nothing to unlock. You already have all of it. Congratulations.
+
+**Usun works for me. If it works for you too, that's a happy accident. Welcome aboard.**
 
 ---
 
@@ -54,7 +56,8 @@ So every Usun app follows the same rules:
 - Each profile has its own **icon, color, start folder and environment variables** (for example `AWS_PROFILE=work`)
 - The sidebar, cursor and highlights **take on the profile's color**
 - Sessions **keep running in the background** when you switch away
-- **Everything is saved.** Profiles and their tabs come back after you restart the app
+- **Everything is saved.** Profiles and their tabs come back after you restart the app, in every window you had open
+- **Windows share profiles.** Open another window with <kbd>⌘</kbd><kbd>N</kbd>: it has the same profiles, with its own tabs
 
 </td></tr>
 </table>

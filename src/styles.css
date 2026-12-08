@@ -225,7 +225,7 @@ html, body {
 .term-view.active { display: flex; }
 .term-view.focused { z-index: 2; }
 /* output area: clipped so bottom-anchored output never slides under the command line */
-.term-clip { position: relative; flex: 1; min-height: 0; overflow: hidden; margin: 10px 6px 4px 18px; }
+.term-clip { position: relative; z-index: 0; isolation: isolate; flex: 1; min-height: 0; overflow: hidden; margin: 10px 6px 4px 18px; }
 .term-inner { position: absolute; inset: 0; }
 .term-view.split .term-clip { margin: 10px 10px 4px 16px; transition: opacity 0.15s; }
 .term-view.split:not(.focused) .term-clip { opacity: 0.5; }
@@ -310,6 +310,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   color: #6b7183;
   white-space: nowrap;
 }
+.block-header.inline .block-meta { left: auto; right: 0; padding-left: 12px; }
 .block-header.failed { background: rgba(255, 90, 90, 0.06); }
 .block-header.failed::after {
   content: ""; position: absolute; left: -12px; top: 0; bottom: 0;
@@ -399,6 +400,29 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   backdrop-filter: blur(3px);
 }
 #modal[hidden] { display: none; }
+.ask-overlay {
+  position: fixed; inset: 0; z-index: 200;
+  display: grid; place-items: center;
+  background: rgba(5, 6, 9, 0.55);
+  backdrop-filter: blur(3px);
+  animation: ask-in 120ms ease-out;
+}
+@keyframes ask-in { from { opacity: 0; } }
+.dialog.ask { width: 380px; gap: 10px; }
+.ask-body { margin: 0; font-size: 12.5px; color: var(--muted); }
+.ask-list {
+  margin: 0; padding: 8px 10px; list-style: none;
+  display: flex; flex-direction: column; gap: 4px;
+  background: #0e0f13; border: 1px solid #2c2f3a; border-radius: 8px;
+  font: 12px/18px var(--mono); color: #e6e8ee;
+}
+.ask-list li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-list li::before { content: "● "; color: var(--red); font-size: 9px; vertical-align: 1px; }
+.ask-list li.more { color: var(--dim); }
+.ask-list li.more::before { content: ""; }
+.dialog button.danger-fill { background: var(--red); color: #0e0f13; }
+.dialog button.danger-fill:hover { background: var(--red); filter: brightness(1.1); }
+.dialog button:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 1px; }
 .dialog {
   width: 400px;
   display: flex; flex-direction: column; gap: 14px;

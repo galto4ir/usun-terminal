@@ -42,6 +42,8 @@ interface Block {
   meta: string;
   cwd: string;
   started: number;
+  /** The header line (normally left empty by the shell for the meta). */
+  marker: IMarker;
 }
 
 function formatDuration(ms: number) {
@@ -53,6 +55,23 @@ function formatDuration(ms: number) {
 
 /** Renderer counters, read by the stress test. */
 export const renderStats = { webglLoaded: 0, webglFailed: 0, webglLost: 0 };
+
+/** Zoom level as a terminal text size in pt (⌘+ / ⌘− / ⌘0); the whole window scales by size / FONT_DEFAULT. */
+export const FONT_DEFAULT = 13;
+export const FONT_MIN = 8;
+export const FONT_MAX = 32;
+const FONT_KEY = "usun.fontSize";
+const clampFont = (n: number) => Math.min(FONT_MAX, Math.max(FONT_MIN, Math.round(n)));
+export function savedFontSize(): number {
+  const n = Number(localStorage.getItem(FONT_KEY));
+  return n ? clampFont(n) : FONT_DEFAULT;
+}
+export function storeFontSize(n: number): number {
+  n = clampFont(n);
+  if (n === FONT_DEFAULT) localStorage.removeItem(FONT_KEY);
+  else localStorage.setItem(FONT_KEY, String(n));
+  return n;
+}
 
 export const THEME = {
   background: "#0e0f13",
@@ -138,7 +157,7 @@ export class TerminalSession {
 
     this.term = new Terminal({
       fontFamily: '"SF Mono", "JetBrains Mono", Menlo, Monaco, monospace',
-      fontSize: 13,
+      fontSize: FONT_DEFAULT,
       lineHeight: 1.3,
       cursorBlink: true,
       cursorInactiveStyle: "none",
@@ -433,6 +452,17 @@ export class TerminalSession {
     this.term.focus();
   }
 
+  /**
+   * What closing this shell would stop: the running command (or program name),
+   * or null when it's at a prompt.
+   */
+  async busy(): Promise<string | null> {
+    if (this.ptyId == null || this.state === "idle" || this.state === "starting") return null;
+    const name = await invoke<string | null>("pty_busy", { id: this.ptyId }).catch(() => null);
+    if (!name) return null;
+    return this.state === "running" && this.runningCommand ? this.runningCommand : name;
+  }
+
   dispose() {
     this.disposed = true;
     clearTimeout(this.rawTimer);
@@ -462,7 +492,7 @@ export class TerminalSession {
     const buf = this.term.buffer.active;
     const height = Math.max(1, buf.baseY + buf.cursorY - m.line);
     this.outputStart = buf.baseY + buf.cursorY;
-    const block: Block = { failed: false, el: null, meta: prettyPath(this.cwd), cwd: this.cwd, started: performance.now() };
+    const block: Block = { failed: false, el: null, meta: prettyPath(this.cwd), cwd: this.cwd, started: performance.now(), marker: m };
     const deco = this.term.registerDecoration({ marker: m, x: 0, width: this.term.cols, height, layer: "top" });
     deco?.onRender((el) => {
       block.el = el;
@@ -489,6 +519,11 @@ export class TerminalSession {
     if (!el) return;
     el.classList.add("block-header");
     el.classList.toggle("failed", b.failed);
+    // The shell leaves the header line empty, but a program that redraws the
+    // screen can pull the command up onto it. Then put the meta on the right
+    // so it doesn't print over the command.
+    const line = b.marker.isDisposed ? undefined : this.term.buffer.active.getLine(b.marker.line);
+    el.classList.toggle("inline", !!line?.translateToString(true).trim());
     let meta = el.querySelector<HTMLElement>(".block-meta");
     if (!meta) {
       meta = document.createElement("span");

@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 ## [Unreleased]
 
 ### Added
+- Every window's tabs are saved now, not only the first window's. Quit with **⌘Q** and open Usun again: all your windows come back, each with its tabs, folders, splits and the profile it was showing. Windows still share the same profiles, so a profile added or edited in one window shows up in the others. Closing a window yourself (red button, **⇧⌘W**) forgets its tabs, except the last window open, which comes back next time. Tabs are kept in `windows.json` in the app's data folder and written as they change, so quitting can't lose them.
+- Zoom the whole window like Warp with **⌃+** / **⌃−** or **⌘+** / **⌘−**, and reset it with **⌃0** or **⌘0**. Everything scales together: the sidebar, tabs, profile bar, typing box, completion menu and terminal text. Each step changes the size by about 8% (62%–246%). The zoom applies to every window and is remembered.
+- Usun asks before stopping a running program. If a tab is still running something, like `npm run dev`, `ssh` or `claude`, closing it shows **Close this tab?** with the command and **Cancel / Close** buttons. Enter closes, Esc cancels. The same prompt appears for **⌘W**, the tab's ✕ and menu, middle-click, closing the window (red button or **⇧⌘W**), deleting a profile, and **⌘Q** (which counts programs in every window). Tabs sitting at a prompt, including a nested `bash` or `zsh`, close right away as before.
 - A scrolling test for the stress-test mode (`USUN_STRESS=scroll:…`, see README). It checks that a Claude-style redrawing box stays at the bottom after every frame, and that a scrolled-up view stays put through full redraws. On the old version that view was thrown to the top on all 46 checks.
 - A `probe:` stress-test mode (`USUN_STRESS=probe:claude`) that runs a real program in a tab and records the layout (rows, cursor, anchor offset, screen text), for debugging how programs like Claude Code are shown.
 - Drag a profile's emoji left or right in the bottom bar to reorder profiles. The others slide aside to make room, and **⌥⌘1–9** follow the new order.
@@ -25,6 +28,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - Raw HTML in a Markdown file is shown as text and never runs. Only `https://` images load.
 
 ### Fixed
+- The folder name above a command no longer prints over the command itself. Sometimes, for example after starting `claude`, the command ends up on the header line. The folder and time then move to the right end of that line.
+- The completion menu no longer has command-block headers (the folder and time line, like `~/project (0.01s)`) drawn on top of it. The terminal output area now keeps its layers to itself, so pop-ups above the typing box always cover it.
 - Shells no longer inherit Claude Code's session markers (`CLAUDECODE`, `CLAUDE_CODE_CHILD_SESSION`, …) when Usun was started from a Claude Code session. Before, `claude` in such a shell said "Transcript saving is off — inherited CLAUDE_CODE_CHILD_SESSION marker".
 - Programs that park the cursor inside their UI (like Claude Code's trust prompt) no longer have their last lines cut off at the bottom of the terminal.
 - Scrolling while Claude Code (or another program that redraws itself) is running:
@@ -33,6 +38,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
   - Scrolling uses xterm.js 6's new scroll handling, with a slimmer scrollbar.
 
 ### Changed
+- The README's **Principles** section is rewritten in a more personal, joking tone: Usun is made for me first. It says there are no AI features today; if any are added later, they'll be opt-in and use your own API key.
 - The profile switch animation is a little slower (380 ms, was 240 ms) and eases out more softly.
 - Switching profiles no longer wraps around. Swiping or pressing **⌥⌘↑/↓** stops at the first and last profile; a swipe past the end stretches a little and springs back.
 - The profile bar at the bottom of the sidebar is Arc-style: small icons all the same size, the current profile in full color on a faint highlight tinted with its color, and the others grey. The **+** is a clean icon pinned to the right.
